@@ -171,7 +171,17 @@ phones never have to.
 
 1. First, publish the app (see **Deploying** below) — this gives you a web address.
 2. On each phone, open that address in Chrome.
-3. Tap the **⋮** menu → **Add to Home screen**. It now behaves like any other app.
+3. Tap the **⋮** menu and choose **Install** (older versions of Chrome call it **Add to Home
+   screen**).
+
+   > You may also see **Create shortcut**. Don't use that one — it makes a bookmark that opens in a
+   > browser tab with the address bar showing, and it won't work offline. **Install** is the one
+   > that registers a real app: own icon, no address bar, works with no signal.
+   >
+   > Chrome only offers **Install** once it has checked the app's manifest, icons and service worker
+   > over HTTPS. So if you see it, the deployment is sound. If you *only* see **Create shortcut**,
+   > something is wrong with the deployment — check the address is the `https://…github.io/…` one
+   > and not a local file.
 4. Open it, go to **Settings → Sync**, and paste in:
    - the **Web app URL** from step 3.8
    - the **`SHARED_TOKEN`** you invented
