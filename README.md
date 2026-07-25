@@ -75,7 +75,8 @@ one-click kill switch (see 2e).
    its name in the selector at the top left, and the address bar will read
    `/settings/workspaces/wrkspc_…`.
 2. Click **API keys** in the left sidebar. Confirm the workspace selector still says `meals-app`.
-3. Click **Create key**, name it `meals-app`, and confirm.
+3. Click **Create key** and give it any name you like — it's only a label to help you recognise it
+   later, and nothing reads it. `meal-key` is as good as anything.
 4. Copy the key now. You cannot view it again afterwards; if you lose it, delete it and make
    another.
 
