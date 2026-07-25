@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f7f5f0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#16181c" media="(prefers-color-scheme: dark)">
+<title>Meals</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="people" id="people-switch" role="tablist" aria-label="Person"></div>
+  <button class="icon-btn" id="sync-btn" title="Sync now" aria-label="Sync now">
+    <span class="sync-dot" id="sync-dot"></span>
+  </button>
+</header>
+
+<main id="main">
+
+  <!-- ── TODAY ─────────────────────────────────────────────────────────── -->
+  <section class="screen" id="screen-today" data-screen="today">
+    <div class="datebar">
+      <button class="icon-btn" id="prev-day" aria-label="Previous day">‹</button>
+      <button class="datebtn" id="date-label" aria-label="Change date">
+        <span id="date-main">Today</span>
+        <span id="date-sub" class="date-sub"></span>
+      </button>
+      <button class="icon-btn" id="next-day" aria-label="Next day">›</button>
+    </div>
+
+    <div class="untracked-banner" id="untracked-banner" hidden>
+      <div>
+        <strong>Not tracking this day.</strong>
+        <span>It will show as a gap in your trends rather than a zero.</span>
+      </div>
+      <button class="btn btn-quiet" id="resume-tracking">Track it</button>
+    </div>
+
+    <div id="slots"></div>
+
+    <div class="day-actions">
+      <label class="switch-row">
+        <span>
+          <strong>Don't track today</strong>
+          <small>Leaves a deliberate gap in your history</small>
+        </span>
+        <input type="checkbox" id="untrack-toggle" class="switch">
+      </label>
+    </div>
+
+    <div class="spacer-for-bar"></div>
+  </section>
+
+  <!-- ── TRENDS ────────────────────────────────────────────────────────── -->
+  <section class="screen" id="screen-trends" data-screen="trends" hidden>
+    <div class="range-row" id="range-row">
+      <button class="chip chip-toggle is-on" data-range="30">30 days</button>
+      <button class="chip chip-toggle" data-range="90">90 days</button>
+      <button class="chip chip-toggle" data-range="365">1 year</button>
+    </div>
+    <div class="card chart-card">
+      <div id="chart"></div>
+      <div class="legend">
+        <span><i class="swatch swatch-line"></i> Daily calories</span>
+        <span><i class="swatch swatch-avg"></i> 7-day average</span>
+        <span><i class="swatch swatch-target"></i> Target</span>
+      </div>
+    </div>
+    <div class="stat-grid" id="trend-stats"></div>
+    <div class="card" id="trend-empty" hidden>
+      <p class="muted">No tracked days in this range yet. Days you haven't opened don't appear here —
+      only days you actually logged or explicitly marked as untracked.</p>
+    </div>
+  </section>
+
+  <!-- ── SETTINGS ──────────────────────────────────────────────────────── -->
+  <section class="screen" id="screen-settings" data-screen="settings" hidden>
+
+    <h2 class="section-head">Daily calorie targets</h2>
+    <div class="card" id="targets-card"></div>
+
+    <h2 class="section-head">Your usual items</h2>
+    <p class="hint">What gets filled in automatically each day. Untick to stop it being
+      pre-selected; it stays available as a one-tap chip.</p>
+    <div class="card" id="defaults-card"></div>
+
+    <h2 class="section-head">Meal database</h2>
+    <div class="card">
+      <input type="search" id="food-search" class="input" placeholder="Search meals and foods…" autocomplete="off">
+      <div id="food-list" class="food-list"></div>
+      <button class="btn btn-quiet full" id="add-food-btn">+ Add a food by hand</button>
+    </div>
+
+    <h2 class="section-head">Sync</h2>
+    <div class="card" id="sync-card"></div>
+
+    <h2 class="section-head">Data</h2>
+    <div class="card">
+      <button class="btn btn-quiet full" id="export-btn">Export history as CSV</button>
+      <p class="hint" id="storage-hint"></p>
+    </div>
+
+    <p class="footnote" id="version-note"></p>
+  </section>
+
+</main>
+
+<!-- Always-visible running total, Today screen only -->
+<div class="totalsbar" id="totalsbar">
+  <div class="totals-main">
+    <div class="totals-left">
+      <div class="totals-cal" id="tot-cal">0</div>
+      <div class="totals-of" id="tot-target">of 1,840 cal</div>
+    </div>
+    <div class="totals-right" id="tot-remaining">
+      <div class="rem-num" id="rem-num">1,840</div>
+      <div class="rem-word" id="rem-word">left</div>
+    </div>
+  </div>
+  <div class="progress"><div class="progress-fill" id="progress-fill"></div></div>
+  <div class="macros" id="macros"></div>
+</div>
+
+<nav class="tabs" id="tabs">
+  <button class="tab is-active" data-goto="today"><span class="tab-ico">◧</span>Today</button>
+  <button class="tab" data-goto="trends"><span class="tab-ico">◹</span>Trends</button>
+  <button class="tab" data-goto="settings"><span class="tab-ico">⚙</span>Settings</button>
+</nav>
+
+<!-- ── Sheets / modals ─────────────────────────────────────────────────── -->
+<div class="sheet-backdrop" id="backdrop" hidden></div>
+
+<div class="sheet" id="picker-sheet" hidden aria-modal="true" role="dialog" aria-label="Choose a meal">
+  <div class="sheet-head">
+    <h3 id="picker-title">Choose dinner</h3>
+    <button class="icon-btn" data-close-sheet aria-label="Close">✕</button>
+  </div>
+  <input type="search" id="picker-search" class="input" placeholder="Search meals…" autocomplete="off">
+  <div class="picker-actions">
+    <button class="btn btn-primary full" id="picker-scan">📷 Scan a nutrition card instead</button>
+  </div>
+  <div id="picker-list" class="picker-list"></div>
+</div>
+
+<div class="sheet" id="scan-sheet" hidden aria-modal="true" role="dialog" aria-label="Scan a nutrition card">
+  <div class="sheet-head">
+    <h3>Scan a nutrition card</h3>
+    <button class="icon-btn" data-close-sheet aria-label="Close">✕</button>
+  </div>
+  <div id="scan-body"></div>
+</div>
+
+<div class="sheet" id="food-sheet" hidden aria-modal="true" role="dialog" aria-label="Edit food">
+  <div class="sheet-head">
+    <h3 id="food-sheet-title">Edit food</h3>
+    <button class="icon-btn" data-close-sheet aria-label="Close">✕</button>
+  </div>
+  <div id="food-body"></div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

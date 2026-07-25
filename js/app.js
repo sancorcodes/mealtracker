@@ -1,0 +1,756 @@
+// app.js — screens and interactions.
+
+import {
+  SLOTS, SLOT_LABELS, MACROS, buildDay, buildSeries, materializeDay,
+  remainingFor, dayKey, shiftDay, formatDayLabel, parseDayKey, isToday, round2,
+} from './model.js';
+import * as store from './store.js';
+import { renderChart } from './chart.js';
+import { openScanSheet } from './scan.js';
+import { createSync } from './sync.js';
+
+const $ = (sel) => document.querySelector(sel);
+const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+
+const state = {
+  screen: 'today',
+  person: 'Santi',
+  dateKey: dayKey(),
+  range: 30,
+  data: { foods: [], defaults: [], log: [], days: [], people: [] },
+  day: null,
+  foodFilter: '',
+};
+
+let sync;
+
+// ── helpers ────────────────────────────────────────────────────────────────
+
+const fmt = (n) => Math.round(n).toLocaleString();
+const fmt1 = (n) => (Math.round(n * 10) / 10).toLocaleString();
+
+function toast(msg, ms = 2200) {
+  const el = $('#toast');
+  el.textContent = msg;
+  el.hidden = false;
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => { el.hidden = true; }, ms);
+}
+
+function personTarget(person) {
+  return state.data.people.find((p) => p.person === person)?.calorie_target ?? 2000;
+}
+
+function foodById(id) {
+  return state.data.foods.find((f) => f.id === id);
+}
+
+async function reloadRows() {
+  const [log, days] = await Promise.all([
+    store.getAll(store.STORES.log),
+    store.getAll(store.STORES.days),
+  ]);
+  state.data.log = log;
+  state.data.days = days;
+}
+
+function currentRows() {
+  return state.data.log.filter((r) => r.date === state.dateKey);
+}
+
+function currentDayRow() {
+  return state.data.days.find((d) => d.date === state.dateKey && d.person === state.person) ?? null;
+}
+
+function rebuildDay() {
+  state.day = buildDay({
+    dateKey: state.dateKey,
+    person: state.person,
+    foods: state.data.foods,
+    defaults: state.data.defaults,
+    logRows: currentRows(),
+    dayRow: currentDayRow(),
+  });
+  return state.day;
+}
+
+/** Persist whatever is currently ticked on the Today screen. */
+async function persistDay(status) {
+  const day = state.day;
+  const rows = materializeDay(day);
+  await store.replaceDay({
+    dateKey: state.dateKey,
+    person: state.person,
+    rows,
+    status: status ?? day.status,
+  });
+  await reloadRows();
+  rebuildDay();
+  renderToday();
+  sync?.nudge();
+}
+
+// ── Today ──────────────────────────────────────────────────────────────────
+
+function renderToday() {
+  const day = state.day ?? rebuildDay();
+  const untracked = day.status === 'not_tracked';
+
+  document.body.classList.toggle('day-untracked', untracked);
+  $('#untracked-banner').hidden = !untracked;
+  $('#untrack-toggle').checked = untracked;
+
+  $('#date-main').textContent = formatDayLabel(state.dateKey);
+  const d = parseDayKey(state.dateKey);
+  $('#date-sub').textContent = isToday(state.dateKey)
+    ? d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })
+    : d.toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
+
+  // Don't let people wander into the future; there is nothing to log there.
+  $('#next-day').disabled = state.dateKey >= dayKey();
+  $('#next-day').style.opacity = state.dateKey >= dayKey() ? '.3' : '';
+
+  const host = $('#slots');
+  host.innerHTML = '';
+  for (const slot of SLOTS) host.append(renderSlot(slot, day));
+
+  renderTotals(day);
+}
+
+function renderSlot(slot, day) {
+  const entries = day.slots[slot];
+  const wrap = document.createElement('section');
+  wrap.className = 'slot';
+
+  const cal = entries.filter((e) => e.checked).reduce((a, e) => a + e.nutrition.cal * (e.servings ?? 1), 0);
+  wrap.innerHTML = `
+    <div class="slot-head">
+      <span class="slot-title">${SLOT_LABELS[slot]}</span>
+      <span class="slot-cal">${cal ? fmt(cal) + ' cal' : ''}</span>
+    </div>`;
+
+  const list = document.createElement('div');
+  list.className = 'items';
+
+  // "Extras" is a chip rail — they're incidental, tapped often, and a full row
+  // each would push dinner off the screen.
+  if (slot === 'extra') {
+    const chips = document.createElement('div');
+    chips.className = 'chips';
+    if (!entries.length) {
+      chips.innerHTML = '<span class="slot-empty">No extras set up yet.</span>';
+    }
+    for (const e of entries) {
+      const b = document.createElement('button');
+      b.className = 'chip' + (e.checked ? ' is-on' : '');
+      b.textContent = `${e.name} · ${fmt(e.nutrition.cal)}`;
+      b.onclick = () => toggleEntry(slot, e.key);
+      chips.append(b);
+    }
+    const add = document.createElement('button');
+    add.className = 'chip';
+    add.textContent = '+ Add';
+    add.onclick = () => openPicker('extra');
+    chips.append(add);
+    list.append(chips);
+    wrap.append(list);
+    return wrap;
+  }
+
+  if (!entries.length) {
+    const empty = document.createElement('div');
+    empty.className = 'slot-empty';
+    empty.textContent =
+      slot === 'dinner' ? 'Nothing yet — pick a meal or scan a card.'
+      : slot === 'lunch' && ['Sat', 'Sun'].includes(day.weekday) ? 'No weekday yogurt cup at the weekend. Add something if you ate.'
+      : 'Nothing scheduled.';
+    list.append(empty);
+  }
+
+  for (const e of entries) {
+    const row = document.createElement('div');
+    row.className = 'item' + (e.checked ? ' is-on' : ' is-off');
+
+    const tap = document.createElement('button');
+    tap.className = 'item-tap';
+    tap.setAttribute('aria-pressed', String(e.checked));
+    tap.innerHTML = `
+      <span class="tick" aria-hidden="true">✓</span>
+      <span class="item-body">
+        <span class="item-name">${escapeHtml(e.name)}${e.orphaned ? ' <span class="badge badge-warn">removed</span>' : ''}</span>
+        ${e.serving ? `<span class="item-sub">${escapeHtml(e.serving)}</span>` : ''}
+      </span>
+      <span class="item-cal">${fmt(e.nutrition.cal * (e.servings ?? 1))}</span>`;
+    tap.onclick = () => toggleEntry(slot, e.key);
+    row.append(tap);
+
+    // Non-default items were added by hand, so offer a way to take them away
+    // entirely rather than just unticking.
+    if (!e.isDefault) {
+      const x = document.createElement('button');
+      x.className = 'item-x';
+      x.textContent = '✕';
+      x.title = `Remove ${e.name}`;
+      x.setAttribute('aria-label', `Remove ${e.name}`);
+      x.onclick = (ev) => { ev.stopPropagation(); removeEntry(slot, e.key); };
+      row.append(x);
+    }
+    list.append(row);
+  }
+
+  const bar = document.createElement('div');
+  bar.className = 'slot-buttons';
+  if (slot === 'dinner') {
+    bar.innerHTML = `
+      <button class="btn" id="pick-dinner">Choose meal</button>
+      <button class="btn btn-primary" id="scan-dinner">📷 Scan card</button>`;
+    bar.querySelector('#pick-dinner').onclick = () => openPicker('dinner');
+    bar.querySelector('#scan-dinner').onclick = () => startScan('dinner');
+  } else {
+    // Breakfast and lunch need a way in too — a one-off banana at lunch
+    // shouldn't force a trip to Settings.
+    const add = document.createElement('button');
+    add.className = 'btn btn-quiet';
+    add.textContent = `+ Add to ${SLOT_LABELS[slot].toLowerCase()}`;
+    add.onclick = () => openPicker(slot);
+    bar.append(add);
+  }
+  list.append(bar);
+
+  wrap.append(list);
+  return wrap;
+}
+
+function renderTotals(day) {
+  const target = personTarget(state.person);
+  const t = day.totals;
+  const remaining = remainingFor(t, target);
+  const bar = $('#totalsbar');
+
+  $('#tot-cal').textContent = fmt(t.cal);
+  $('#tot-target').textContent = `of ${fmt(target)} cal`;
+  $('#rem-num').textContent = fmt(Math.abs(remaining));
+  $('#rem-word').textContent = remaining < 0 ? 'over' : 'left';
+
+  bar.classList.toggle('is-over', remaining < 0);
+  bar.classList.toggle('is-close', remaining >= 0 && remaining <= 150);
+
+  const pct = Math.max(0, Math.min(100, (t.cal / target) * 100));
+  $('#progress-fill').style.width = `${pct}%`;
+
+  $('#macros').innerHTML = MACROS.filter((m) => m !== 'cal')
+    .map((m) => `<div class="macro"><b>${fmt1(t[m])}g</b><span>${m}</span></div>`)
+    .join('');
+}
+
+async function toggleEntry(slot, key) {
+  const e = state.day.slots[slot].find((x) => x.key === key);
+  if (!e) return;
+  e.checked = !e.checked;
+  // Recompute totals from the mutated day before writing.
+  state.day.totals = buildTotals(state.day);
+  renderTotals(state.day);
+  await persistDay();
+}
+
+async function removeEntry(slot, key) {
+  state.day.slots[slot] = state.day.slots[slot].filter((x) => x.key !== key);
+  state.day.totals = buildTotals(state.day);
+  await persistDay();
+}
+
+function buildTotals(day) {
+  const checked = Object.values(day.slots).flat().filter((e) => e.checked);
+  const totals = {};
+  for (const m of MACROS) totals[m] = 0;
+  for (const e of checked) for (const m of MACROS) totals[m] += (e.nutrition[m] ?? 0) * (e.servings ?? 1);
+  return totals;
+}
+
+function addFoodToDay(slot, food, { servings = 1 } = {}) {
+  const day = state.day;
+  const key = `${slot}:${food.id}`;
+  const existing = day.slots[slot].find((e) => e.key === key);
+  if (existing) {
+    existing.checked = true;
+  } else {
+    day.slots[slot].push({
+      key, foodId: food.id, name: food.name, serving: food.serving ?? '',
+      servings,
+      nutrition: Object.fromEntries(MACROS.map((m) => [m, Number(food[m]) || 0])),
+      checked: true, isDefault: false, orphaned: false,
+    });
+  }
+  day.totals = buildTotals(day);
+  return persistDay();
+}
+
+// ── Picker ─────────────────────────────────────────────────────────────────
+
+let pickerSlot = 'dinner';
+
+function openPicker(slot) {
+  pickerSlot = slot;
+  $('#picker-title').textContent = slot === 'dinner' ? 'Choose dinner' : 'Add an item';
+  $('#picker-search').value = '';
+  $('#picker-scan').hidden = slot !== 'dinner';
+  renderPickerList('');
+  openSheet('#picker-sheet');
+  setTimeout(() => $('#picker-search').focus(), 120);
+}
+
+function renderPickerList(q) {
+  const query = q.trim().toLowerCase();
+  const pool = state.data.foods.filter((f) => !f.archived);
+  // Dinner defaults to the meal library; everything else offers the lot.
+  const preferred = pickerSlot === 'dinner' ? ['dinner', 'combo', 'extra', 'ingredient'] : ['combo', 'extra', 'ingredient', 'dinner'];
+  const matches = pool
+    .filter((f) => !query || f.name.toLowerCase().includes(query))
+    .sort((a, b) => {
+      const ka = preferred.indexOf(a.kind), kb = preferred.indexOf(b.kind);
+      if (ka !== kb) return ka - kb;
+      return a.name.localeCompare(b.name);
+    });
+
+  const host = $('#picker-list');
+  host.innerHTML = '';
+  if (!matches.length) {
+    host.innerHTML = '<p class="hint" style="padding:16px 4px">No match. Scan a card or add it by hand in Settings.</p>';
+    return;
+  }
+  for (const f of matches.slice(0, 200)) {
+    const b = document.createElement('button');
+    b.className = 'picker-row';
+    b.innerHTML = `
+      <span class="pr-body">
+        <span class="pr-name">${escapeHtml(f.name)}</span>
+        <span class="pr-sub">${escapeHtml(f.serving || '')}${f.note ? ' · ⚠ check card' : ''}</span>
+      </span>
+      <span class="pr-cal">${fmt(f.cal)}</span>`;
+    b.onclick = async () => {
+      closeSheets();
+      await addFoodToDay(pickerSlot, f);
+      toast(`${f.name} added`);
+    };
+    host.append(b);
+  }
+}
+
+// ── Scan ───────────────────────────────────────────────────────────────────
+
+function startScan(slot) {
+  closeSheets();
+  openScanSheet({
+    slot,
+    openSheet, closeSheets, toast,
+    onSave: async ({ food, alsoLog }) => {
+      const saved = await store.saveFood(food);
+      state.data.foods.push(saved);
+      if (alsoLog) await addFoodToDay(slot, saved);
+      else renderToday();
+      sync?.nudge();
+      toast(`${saved.name} saved`);
+    },
+  });
+}
+
+// ── Trends ─────────────────────────────────────────────────────────────────
+
+function renderTrends() {
+  const target = personTarget(state.person);
+  const series = buildSeries({
+    person: state.person,
+    days: state.range,
+    foods: state.data.foods,
+    defaults: state.data.defaults,
+    logRows: state.data.log,
+    dayRows: state.data.days,
+    target,
+  });
+
+  const hasData = series.summary.trackedDays > 0 || series.summary.untracked > 0;
+  $('#trend-empty').hidden = hasData;
+  $('#chart').innerHTML = renderChart({ points: series.points, target });
+
+  const s = series.summary;
+  $('#trend-stats').innerHTML = `
+    ${stat(s.average === null ? '—' : fmt(s.average), 'Average calories')}
+    ${stat(s.trackedDays, `Days tracked of ${state.range}`)}
+    ${stat(s.onTarget, 'On target (±50)')}
+    ${stat(`${s.over} / ${s.under}`, 'Over / under')}
+    ${s.untracked ? stat(s.untracked, 'Marked not tracked') : ''}`;
+}
+
+const stat = (big, label) => `<div class="stat"><b>${big}</b><span>${label}</span></div>`;
+
+// ── Settings ───────────────────────────────────────────────────────────────
+
+function renderSettings() {
+  // targets
+  $('#targets-card').innerHTML = state.data.people
+    .map((p) => `
+      <div class="field-row">
+        <label for="tgt-${p.person}">${escapeHtml(p.person)}</label>
+        <input class="input" id="tgt-${p.person}" type="number" inputmode="numeric"
+               min="800" max="6000" step="10" value="${p.calorie_target}">
+      </div>`)
+    .join('');
+  for (const p of state.data.people) {
+    const input = $(`#tgt-${CSS.escape(p.person)}`);
+    input.onchange = async () => {
+      const v = Number(input.value);
+      if (!Number.isFinite(v) || v < 800 || v > 6000) {
+        input.value = p.calorie_target;
+        toast('Target must be between 800 and 6,000');
+        return;
+      }
+      await store.savePerson({ ...p, calorie_target: v });
+      p.calorie_target = v;
+      toast(`${p.person}'s target is now ${fmt(v)}`);
+      sync?.nudge();
+    };
+  }
+
+  // defaults, grouped by person then slot
+  const host = $('#defaults-card');
+  host.innerHTML = '';
+  for (const person of state.data.people.map((p) => p.person)) {
+    const g = document.createElement('div');
+    g.className = 'defaults-group';
+    g.innerHTML = `<h4>${escapeHtml(person)}</h4>`;
+    // Group by meal, then by the order they're eaten in — storage hands them
+    // back alphabetically, which reads as scrambled.
+    const rows = state.data.defaults
+      .filter((d) => d.person === person)
+      .sort((a, b) =>
+        SLOTS.indexOf(a.slot) - SLOTS.indexOf(b.slot) || (a.order ?? 99) - (b.order ?? 99)
+      );
+    if (!rows.length) g.innerHTML += '<p class="hint">Nothing set up.</p>';
+    for (const d of rows) {
+      const f = foodById(d.food_id);
+      if (!f) continue;
+      const row = document.createElement('div');
+      row.className = 'food-row';
+      const days = d.days?.length === 7 ? 'every day' : (d.days ?? []).join(' ');
+      row.innerHTML = `
+        <div class="fr-body">
+          <div class="fr-name">${escapeHtml(f.name)}</div>
+          <div class="fr-sub">${SLOT_LABELS[d.slot]} · ${escapeHtml(days)} · ${fmt(f.cal)} cal</div>
+        </div>`;
+      const sw = document.createElement('input');
+      sw.type = 'checkbox';
+      sw.className = 'switch';
+      sw.checked = Boolean(d.on);
+      sw.title = 'Pre-select this item each day';
+      sw.onchange = async () => {
+        d.on = sw.checked;
+        await store.saveDefaults([d]);
+        sync?.nudge();
+      };
+      row.append(sw);
+      g.append(row);
+    }
+    host.append(g);
+  }
+
+  renderFoodList();
+  $('#food-search').oninput = (e) => { state.foodFilter = e.target.value; renderFoodList(); };
+  $('#add-food-btn').onclick = () => openFoodEditor(null);
+
+  // sync
+  renderSyncCard();
+
+  navigator.storage?.estimate?.().then((est) => {
+    if (!est?.usage) return;
+    $('#storage-hint').textContent =
+      `${state.data.log.length} logged items stored on this phone (${(est.usage / 1024 / 1024).toFixed(1)} MB).`;
+  });
+
+  $('#version-note').textContent = `Meals · ${state.data.foods.length} foods · ${state.data.days.length} recorded days`;
+}
+
+function renderFoodList() {
+  const q = state.foodFilter.trim().toLowerCase();
+  const rows = state.data.foods
+    .filter((f) => !q || f.name.toLowerCase().includes(q))
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .slice(0, 300);
+
+  const host = $('#food-list');
+  host.innerHTML = '';
+  for (const f of rows) {
+    const row = document.createElement('div');
+    row.className = 'food-row' + (f.archived ? ' is-archived' : '');
+    row.innerHTML = `
+      <div class="fr-body">
+        <div class="fr-name">${escapeHtml(f.name)} ${f.note ? '<span class="badge badge-warn">check</span>' : ''}</div>
+        <div class="fr-sub">${fmt(f.cal)} cal · ${fmt1(f.protein)}p ${fmt1(f.carbs)}c ${fmt1(f.fat)}f</div>
+      </div>
+      <button class="btn btn-quiet" style="min-height:36px;padding:6px 10px">Edit</button>`;
+    row.querySelector('button').onclick = () => openFoodEditor(f);
+    host.append(row);
+  }
+  if (!rows.length) host.innerHTML = '<p class="hint">No match.</p>';
+}
+
+function renderSyncCard() {
+  const host = $('#sync-card');
+  const cfg = sync?.config ?? {};
+  host.innerHTML = `
+    <div class="field-row" style="display:block">
+      <label for="sync-url">Google Sheet connection</label>
+      <input class="input" id="sync-url" type="url" placeholder="Apps Script web app URL"
+             value="${escapeAttr(cfg.endpoint ?? '')}" style="width:100%;text-align:left;margin-top:6px">
+    </div>
+    <div class="field-row" style="display:block">
+      <label for="sync-token">Shared token</label>
+      <input class="input" id="sync-token" type="password" placeholder="the secret you set in the script"
+             value="${escapeAttr(cfg.token ?? '')}" style="width:100%;text-align:left;margin-top:6px">
+    </div>
+    <p class="hint" id="sync-state">${escapeHtml(sync?.describe() ?? 'Not connected.')}</p>
+    <div class="sheet-actions">
+      <button class="btn" id="sync-save">Save connection</button>
+      <button class="btn btn-primary" id="sync-now">Sync now</button>
+    </div>`;
+
+  $('#sync-save').onclick = async () => {
+    await sync.configure({ endpoint: $('#sync-url').value.trim(), token: $('#sync-token').value.trim() });
+    toast('Connection saved');
+    renderSyncCard();
+  };
+  $('#sync-now').onclick = async () => {
+    toast('Syncing…');
+    const r = await sync.run({ force: true });
+    toast(r.ok ? `Synced ${r.pushed} change${r.pushed === 1 ? '' : 's'}` : `Sync failed: ${r.error}`);
+    await reloadRows();
+    rebuildDay();
+    renderSyncCard();
+  };
+}
+
+// ── Food editor ────────────────────────────────────────────────────────────
+
+function openFoodEditor(food) {
+  const isNew = !food;
+  const f = food ?? { id: '', name: '', kind: 'dinner', serving: '1 meal', cal: 0, fat: 0, carbs: 0, protein: 0, fiber: 0 };
+  $('#food-sheet-title').textContent = isNew ? 'Add a food' : 'Edit food';
+  $('#food-body').innerHTML = `
+    ${f.note ? `<p class="conf-note">⚠ ${escapeHtml(f.note)}</p>` : ''}
+    <div class="form-grid">
+      <div class="wide"><label for="f-name">Name</label><input class="input" id="f-name" value="${escapeAttr(f.name)}"></div>
+      <div class="wide"><label for="f-serving">Serving</label><input class="input" id="f-serving" value="${escapeAttr(f.serving ?? '')}"></div>
+      <div><label for="f-cal">Calories</label><input class="input" id="f-cal" type="number" inputmode="decimal" value="${f.cal}"></div>
+      <div><label for="f-protein">Protein (g)</label><input class="input" id="f-protein" type="number" inputmode="decimal" value="${f.protein}"></div>
+      <div><label for="f-carbs">Carbs (g)</label><input class="input" id="f-carbs" type="number" inputmode="decimal" value="${f.carbs}"></div>
+      <div><label for="f-fat">Fat (g)</label><input class="input" id="f-fat" type="number" inputmode="decimal" value="${f.fat}"></div>
+      <div><label for="f-fiber">Fiber (g)</label><input class="input" id="f-fiber" type="number" inputmode="decimal" value="${f.fiber}"></div>
+      <div><label for="f-kind">Type</label>
+        <select class="input" id="f-kind">
+          ${['dinner', 'combo', 'extra', 'ingredient'].map((k) => `<option value="${k}"${k === f.kind ? ' selected' : ''}>${k}</option>`).join('')}
+        </select>
+      </div>
+    </div>
+    <div class="sheet-actions">
+      ${isNew ? '' : `<button class="btn btn-danger" id="f-archive">${f.archived ? 'Restore' : 'Archive'}</button>`}
+      <button class="btn btn-primary" id="f-save">Save</button>
+    </div>
+    ${isNew ? '' : '<p class="hint" style="margin-top:10px">Editing these numbers does not change days you already logged — history keeps the values it was saved with.</p>'}`;
+
+  $('#f-save').onclick = async () => {
+    const name = $('#f-name').value.trim();
+    if (!name) { toast('Give it a name'); return; }
+    const next = {
+      ...f,
+      id: f.id || slugify(name),
+      name,
+      kind: $('#f-kind').value,
+      serving: $('#f-serving').value.trim(),
+      cal: numOf('#f-cal'), fat: numOf('#f-fat'), carbs: numOf('#f-carbs'),
+      protein: numOf('#f-protein'), fiber: numOf('#f-fiber'),
+      note: undefined,
+      archived: Boolean(f.archived),
+    };
+    const saved = await store.saveFood(next);
+    const i = state.data.foods.findIndex((x) => x.id === saved.id);
+    if (i >= 0) state.data.foods[i] = saved; else state.data.foods.push(saved);
+    closeSheets();
+    renderFoodList();
+    sync?.nudge();
+    toast(`${saved.name} saved`);
+  };
+
+  const arch = $('#f-archive');
+  if (arch) arch.onclick = async () => {
+    const saved = await store.saveFood({ ...f, archived: !f.archived });
+    const i = state.data.foods.findIndex((x) => x.id === saved.id);
+    if (i >= 0) state.data.foods[i] = saved;
+    closeSheets();
+    renderFoodList();
+    toast(saved.archived ? 'Archived' : 'Restored');
+  };
+
+  openSheet('#food-sheet');
+}
+
+const numOf = (sel) => { const v = Number($(sel).value); return Number.isFinite(v) ? v : 0; };
+const slugify = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) + '-' + Math.random().toString(36).slice(2, 6);
+
+// ── Sheets ─────────────────────────────────────────────────────────────────
+
+function openSheet(sel) {
+  closeSheets();
+  $('#backdrop').hidden = false;
+  $(sel).hidden = false;
+}
+
+function closeSheets() {
+  $('#backdrop').hidden = true;
+  $$('.sheet').forEach((s) => { s.hidden = true; });
+}
+
+// ── Navigation ─────────────────────────────────────────────────────────────
+
+function go(screen) {
+  state.screen = screen;
+  document.body.classList.toggle('on-today', screen === 'today');
+  $$('.screen').forEach((s) => { s.hidden = s.dataset.screen !== screen; });
+  $$('.tab').forEach((t) => t.classList.toggle('is-active', t.dataset.goto === screen));
+  if (screen === 'today') { rebuildDay(); renderToday(); }
+  if (screen === 'trends') renderTrends();
+  if (screen === 'settings') renderSettings();
+  window.scrollTo(0, 0);
+}
+
+function renderPeopleSwitch() {
+  const host = $('#people-switch');
+  host.innerHTML = '';
+  for (const p of state.data.people) {
+    const b = document.createElement('button');
+    b.className = 'is-on-candidate' + (p.person === state.person ? ' is-on' : '');
+    b.classList.toggle('is-on', p.person === state.person);
+    b.textContent = p.person;
+    b.onclick = async () => {
+      state.person = p.person;
+      await store.setMeta('person', p.person);
+      renderPeopleSwitch();
+      go(state.screen);
+    };
+    host.append(b);
+  }
+}
+
+// ── Boot ───────────────────────────────────────────────────────────────────
+
+async function boot() {
+  await store.seedIfEmpty();
+  state.data = await store.loadAll();
+  state.person = (await store.getMeta('person')) ?? state.data.people[0]?.person ?? 'Santi';
+
+  sync = createSync({
+    onStatus: (s) => {
+      const dot = $('#sync-dot');
+      dot.className = `sync-dot is-${s.kind}`;
+      dot.title = s.text;
+      const note = $('#sync-state');
+      if (note) note.textContent = s.text;
+    },
+    onPulled: async () => {
+      state.data = await store.loadAll();
+      renderPeopleSwitch();
+      go(state.screen);
+    },
+  });
+  await sync.init();
+
+  renderPeopleSwitch();
+  rebuildDay();
+  go('today');
+
+  // date nav
+  $('#prev-day').onclick = () => { state.dateKey = shiftDay(state.dateKey, -1); rebuildDay(); renderToday(); };
+  $('#next-day').onclick = () => {
+    if (state.dateKey >= dayKey()) return;
+    state.dateKey = shiftDay(state.dateKey, 1); rebuildDay(); renderToday();
+  };
+  $('#date-label').onclick = () => {
+    const input = document.createElement('input');
+    input.type = 'date';
+    input.value = state.dateKey;
+    input.max = dayKey();
+    input.style.cssText = 'position:fixed;opacity:0;pointer-events:none';
+    document.body.append(input);
+    input.onchange = () => {
+      if (input.value) { state.dateKey = input.value; rebuildDay(); renderToday(); }
+      input.remove();
+    };
+    input.showPicker ? input.showPicker() : input.click();
+  };
+
+  $('#untrack-toggle').onchange = async (e) => {
+    await persistDay(e.target.checked ? 'not_tracked' : 'tracked');
+    toast(e.target.checked ? "Marked as not tracked — it'll show as a gap" : 'Tracking this day again');
+  };
+  $('#resume-tracking').onclick = async () => { await persistDay('tracked'); };
+
+  $$('.tab').forEach((t) => { t.onclick = () => go(t.dataset.goto); });
+  $('#picker-search').oninput = (e) => renderPickerList(e.target.value);
+  $('#picker-scan').onclick = () => startScan('dinner');
+  $('#backdrop').onclick = closeSheets;
+  $$('[data-close-sheet]').forEach((b) => { b.onclick = closeSheets; });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheets(); });
+
+  $('#sync-btn').onclick = async () => {
+    const r = await sync.run({ force: true });
+    toast(r.ok ? (r.pushed ? `Synced ${r.pushed} change${r.pushed === 1 ? '' : 's'}` : 'Up to date') : `Sync failed: ${r.error}`);
+    if (r.ok) { await reloadRows(); rebuildDay(); if (state.screen === 'today') renderToday(); }
+  };
+
+  $('#export-btn').onclick = async () => {
+    const csv = await store.exportCsv();
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `meal-history-${dayKey()}.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  };
+
+  $$('#range-row .chip').forEach((c) => {
+    c.onclick = () => {
+      state.range = Number(c.dataset.range);
+      $$('#range-row .chip').forEach((x) => x.classList.toggle('is-on', x === c));
+      renderTrends();
+    };
+  });
+
+  // If the app is left open overnight, roll to the new day on return.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return;
+    sync?.nudge();
+    if (state.screen === 'today' && state.dateKey < dayKey() && state.dateKey === state._openedOn) {
+      state.dateKey = dayKey();
+      rebuildDay();
+      renderToday();
+    }
+  });
+  state._openedOn = state.dateKey;
+
+  // Offline caching is cache-first, which is right on a phone and maddening
+  // while developing — so it stays off on localhost.
+  const isLocalDev = ['localhost', '127.0.0.1'].includes(location.hostname);
+  if ('serviceWorker' in navigator && location.protocol === 'https:' && !isLocalDev) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+}
+
+function escapeHtml(s) {
+  return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+const escapeAttr = escapeHtml;
+
+boot().catch((err) => {
+  console.error(err);
+  document.body.innerHTML = `<pre style="padding:20px;white-space:pre-wrap">Something went wrong starting the app:\n\n${escapeHtml(err.message)}\n\nTry closing and reopening it.</pre>`;
+});
+
+export { state };

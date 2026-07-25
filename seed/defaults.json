@@ -1,0 +1,272 @@
+{
+  "version": 1,
+  "generated_from": "Google Sheet 196gp3lCGIC2N-RZ2Zbmqpa6OzYXUV4LOribd61Hhqkw (tab: 'New + Improved Planner - week of may 25')",
+  "notes": [
+    "'days' lists the weekdays an item is offered on. 'on' is whether it starts ticked.",
+    "Items with on=false still appear on the day as a one-tap chip \u2014 they are offered, not assumed.",
+    "Shawn defaults to his smaller yogurt/granola portion every day. The source sheet used the full-size portion on one Sunday; treated as a manual variation rather than a rule, so it is a tap to change.",
+    "Evening gummies are a separate entry from morning gummies because the sheet logs them twice on most days."
+  ],
+  "people": [
+    {
+      "person": "Santi",
+      "calorie_target": 1840,
+      "active": true
+    },
+    {
+      "person": "Shawn",
+      "calorie_target": 1740,
+      "active": true
+    }
+  ],
+  "defaults": [
+    {
+      "person": "Santi",
+      "slot": "breakfast",
+      "food_id": "combo-yogurt-granola",
+      "days": [
+        "Mon",
+        "Tue",
+        "Wed",
+        "Thu",
+        "Fri",
+        "Sat",
+        "Sun"
+      ],
+      "on": true,
+      "order": 1
+    },
+    {
+      "person": "Santi",
+      "slot": "breakfast",
+      "food_id": "item-milk-coffee",
+      "days": [
+        "Mon",
+        "Tue",
+        "Wed",
+        "Thu",
+        "Fri",
+        "Sat",
+        "Sun"
+      ],
+      "on": true,
+      "order": 2
+    },
+    {
+      "person": "Santi",
+      "slot": "breakfast",
+      "food_id": "combo-shake-truvani-banana",
+      "days": [
+        "Mon",
+        "Tue",
+        "Wed",
+        "Thu",
+        "Fri",
+        "Sat",
+        "Sun"
+      ],
+      "on": true,
+      "order": 3
+    },
+    {
+      "person": "Santi",
+      "slot": "breakfast",
+      "food_id": "combo-gummies-peachy",
+      "days": [
+        "Mon",
+        "Tue",
+        "Wed",
+        "Thu",
+        "Fri"
+      ],
+      "on": true,
+      "order": 4
+    },
+    {
+      "person": "Santi",
+      "slot": "lunch",
+      "food_id": "combo-yogurt-cup-chia",
+      "days": [
+        "Mon",
+        "Tue",
+        "Wed",
+        "Thu",
+        "Fri"
+      ],
+      "on": true,
+      "order": 1
+    },
+    {
+      "person": "Santi",
+      "slot": "extra",
+      "food_id": "combo-gummies-peachy",
+      "days": [
+        "Mon",
+        "Tue",
+        "Wed",
+        "Thu",
+        "Fri",
+        "Sat",
+        "Sun"
+      ],
+      "on": false,
+      "order": 1
+    },
+    {
+      "person": "Santi",
+      "slot": "extra",
+      "food_id": "combo-shake-truvani-banana",
+      "days": [
+        "Mon",
+        "Tue",
+        "Wed",
+        "Thu",
+        "Fri",
+        "Sat",
+        "Sun"
+      ],
+      "on": false,
+      "order": 2
+    },
+    {
+      "person": "Santi",
+      "slot": "extra",
+      "food_id": "combo-shake-just-whey",
+      "days": [
+        "Mon",
+        "Tue",
+        "Wed",
+        "Thu",
+        "Fri",
+        "Sat",
+        "Sun"
+      ],
+      "on": false,
+      "order": 3
+    },
+    {
+      "person": "Shawn",
+      "slot": "breakfast",
+      "food_id": "combo-yogurt-granola-shawn",
+      "days": [
+        "Mon",
+        "Tue",
+        "Wed",
+        "Thu",
+        "Fri",
+        "Sat",
+        "Sun"
+      ],
+      "on": true,
+      "order": 1
+    },
+    {
+      "person": "Shawn",
+      "slot": "breakfast",
+      "food_id": "item-milk-coffee",
+      "days": [
+        "Mon",
+        "Tue",
+        "Wed",
+        "Thu",
+        "Fri",
+        "Sat",
+        "Sun"
+      ],
+      "on": true,
+      "order": 2
+    },
+    {
+      "person": "Shawn",
+      "slot": "breakfast",
+      "food_id": "combo-shake-truvani-banana",
+      "days": [
+        "Mon",
+        "Tue",
+        "Wed",
+        "Thu",
+        "Fri",
+        "Sat",
+        "Sun"
+      ],
+      "on": true,
+      "order": 3
+    },
+    {
+      "person": "Shawn",
+      "slot": "breakfast",
+      "food_id": "combo-gummies-peachy",
+      "days": [
+        "Mon",
+        "Tue",
+        "Wed",
+        "Thu",
+        "Fri"
+      ],
+      "on": true,
+      "order": 4
+    },
+    {
+      "person": "Shawn",
+      "slot": "lunch",
+      "food_id": "combo-yogurt-cup-chia",
+      "days": [
+        "Mon",
+        "Tue",
+        "Wed",
+        "Thu",
+        "Fri"
+      ],
+      "on": true,
+      "order": 1
+    },
+    {
+      "person": "Shawn",
+      "slot": "extra",
+      "food_id": "combo-gummies-peachy",
+      "days": [
+        "Mon",
+        "Tue",
+        "Wed",
+        "Thu",
+        "Fri",
+        "Sat",
+        "Sun"
+      ],
+      "on": false,
+      "order": 1
+    },
+    {
+      "person": "Shawn",
+      "slot": "extra",
+      "food_id": "combo-shake-truvani-banana",
+      "days": [
+        "Mon",
+        "Tue",
+        "Wed",
+        "Thu",
+        "Fri",
+        "Sat",
+        "Sun"
+      ],
+      "on": false,
+      "order": 2
+    },
+    {
+      "person": "Shawn",
+      "slot": "extra",
+      "food_id": "combo-shake-just-whey",
+      "days": [
+        "Mon",
+        "Tue",
+        "Wed",
+        "Thu",
+        "Fri",
+        "Sat",
+        "Sun"
+      ],
+      "on": false,
+      "order": 3
+    }
+  ]
+}

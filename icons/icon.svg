@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Meals">
+  <rect width="512" height="512" fill="#2f6f4e"/>
+  <circle cx="256" cy="256" r="156" fill="none" stroke="#96bea8" stroke-width="64"/>
+  <path d="M256 100a156 156 0 1 1-153.6 183" fill="none" stroke="#ffffff"
+        stroke-width="64" stroke-linecap="butt"/>
+</svg>

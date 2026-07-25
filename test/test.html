@@ -1,0 +1,207 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>mealtracker tests</title>
+<style>
+  body { font: 14px/1.5 ui-monospace, Menlo, monospace; padding: 1.5rem; max-width: 60rem; }
+  h1 { font-size: 1.1rem; }
+  .pass { color: #157f3d; }
+  .fail { color: #b3261e; font-weight: 700; }
+  .group { margin: 1.2rem 0 .4rem; font-weight: 700; border-bottom: 1px solid #ccc; }
+  #summary { margin-top: 1.5rem; padding: .75rem; border-radius: .4rem; font-weight: 700; }
+  #summary.ok { background: #e6f4ea; color: #157f3d; }
+  #summary.bad { background: #fce8e6; color: #b3261e; }
+</style>
+<h1>mealtracker — model tests</h1>
+<p>Oracle: the existing Google Sheet's "week of may 25" planner tab.</p>
+<div id="out"></div>
+<div id="summary"></div>
+
+<script type="module">
+import {
+  buildDay, buildSeries, materializeDay, remainingFor, round2, summarize, rollingAverage,
+  weekdayOf, shiftDay, dayKey,
+} from '../js/model.js';
+
+const foodsDoc = await (await fetch('../seed/foods.json')).json();
+const defsDoc = await (await fetch('../seed/defaults.json')).json();
+const foods = foodsDoc.foods;
+const defaults = defsDoc.defaults;
+const target = { Santi: 1840, Shawn: 1740 };
+
+const out = document.getElementById('out');
+let pass = 0, fail = 0;
+
+function group(name) {
+  const d = document.createElement('div');
+  d.className = 'group';
+  d.textContent = name;
+  out.append(d);
+}
+function check(label, actual, expected) {
+  const ok = JSON.stringify(actual) === JSON.stringify(expected);
+  ok ? pass++ : fail++;
+  const d = document.createElement('div');
+  d.className = ok ? 'pass' : 'fail';
+  d.textContent = `${ok ? 'PASS' : 'FAIL'}  ${label}` +
+    (ok ? '' : `\n        expected ${JSON.stringify(expected)}\n        actual   ${JSON.stringify(actual)}`);
+  d.style.whiteSpace = 'pre';
+  out.append(d);
+}
+function ok(label, cond) { check(label, !!cond, true); }
+
+// May 26 2025 is the Monday of the sheet's "week of may 25".
+const MON = '2025-05-26';
+const SAT = '2025-05-31';
+const food = (id) => foods.find((f) => f.id === id);
+
+group('date handling');
+check('May 26 2025 is a Monday', weekdayOf(MON), 'Mon');
+check('May 31 2025 is a Saturday', weekdayOf(SAT), 'Sat');
+check('day keys survive a round trip', shiftDay(shiftDay(MON, 5), -5), MON);
+ok('dayKey() returns local today, not a UTC-shifted day', dayKey() === new Date().toLocaleDateString('en-CA'));
+
+group('projected day (nothing logged yet)');
+const projSanti = buildDay({ dateKey: MON, person: 'Santi', foods, defaults });
+ok('a fresh day is not materialized', projSanti.materialized === false);
+check('Santi breakfast+lunch prefill', round2(projSanti.totals.cal), 673.88);
+check('Santi has 4 breakfast items offered', projSanti.slots.breakfast.length, 4);
+check('weekday lunch is offered', projSanti.slots.lunch.length, 1);
+check('dinner starts empty', projSanti.slots.dinner.length, 0);
+
+const projShawn = buildDay({ dateKey: MON, person: 'Shawn', foods, defaults });
+check("Shawn's smaller yogurt portion", round2(projShawn.slots.breakfast[0].nutrition.cal), 178.63);
+check('Shawn breakfast+lunch prefill', round2(projShawn.totals.cal), 603.63);
+
+group('weekend rules');
+const projSat = buildDay({ dateKey: SAT, person: 'Santi', foods, defaults });
+check('no yogurt-cup lunch on Saturday', projSat.slots.lunch.length, 0);
+check('no morning gummies on Saturday', projSat.slots.breakfast.some((e) => e.foodId === 'combo-gummies-peachy'), false);
+
+group("full Monday — the sheet's own numbers");
+// Materialize exactly what the sheet's Monday column lists for Santi:
+// breakfast (yogurt+granola, milk, gummies, shake), lunch, PC dinner, then an
+// evening gummies AND an evening shake.
+const santiRows = [
+  ...materializeDay(projSanti),
+  row(MON, 'Santi', 'dinner', 'pc-spicy-peanut-curry-udon'),
+  row(MON, 'Santi', 'extra', 'combo-gummies-peachy'),
+  row(MON, 'Santi', 'extra', 'combo-shake-truvani-banana'),
+];
+const santiMon = buildDay({ dateKey: MON, person: 'Santi', foods, defaults, logRows: santiRows, dayRow: { date: MON, person: 'Santi', status: 'tracked' } });
+check('Santi Monday total = sheet 1,544', Math.round(santiMon.totals.cal), 1544);
+check('Santi Monday remaining = sheet 296.12', remainingFor(santiMon.totals, target.Santi), 296.12);
+
+// Shawn's Monday: same but evening gummies only, no evening shake.
+const shawnRows = [
+  ...materializeDay(projShawn),
+  row(MON, 'Shawn', 'dinner', 'pc-spicy-peanut-curry-udon'),
+  row(MON, 'Shawn', 'extra', 'combo-gummies-peachy'),
+];
+const shawnMon = buildDay({ dateKey: MON, person: 'Shawn', foods, defaults, logRows: shawnRows, dayRow: { date: MON, person: 'Shawn', status: 'tracked' } });
+check('Shawn Monday total = sheet 1,284', Math.round(shawnMon.totals.cal), 1284);
+check('Shawn Monday remaining = sheet 456.37', remainingFor(shawnMon.totals, target.Shawn), 456.37);
+
+// --- Macros -----------------------------------------------------------------
+// Shawn's Monday macro totals in the sheet are internally consistent and match
+// exactly, so they're the trustworthy oracle.
+//
+// Santi's are NOT, and this is a bug in the source spreadsheet, not here. His
+// Monday has eight rows; the calorie column sums all eight (1,544 = the exact
+// row sum), but the fat/carbs/protein/fiber columns stop one row short and miss
+// the evening truvani shake. The shortfall is exactly one shake in every macro:
+//   fat 61 vs 58 (-3.13) | carbs 173 vs 152 (-21)
+//   protein 90 vs 70 (-20.43) | fiber 33 vs 27 (-6)
+// Shawn is unaffected because he had no evening shake that day.
+// We assert the CORRECT sums; the sheet's macro figures for that day are wrong.
+group('macros — Shawn Monday (sheet is self-consistent here, so it is the oracle)');
+check('fat = sheet 54',      Math.round(shawnMon.totals.fat), 54);
+check('carbs = sheet 147',   Math.round(shawnMon.totals.carbs), 147);
+check('protein = sheet 67',  Math.round(shawnMon.totals.protein), 67);
+check('fiber = sheet 26',    Math.round(shawnMon.totals.fiber), 26);
+
+group('macros — Santi Monday (corrected; sheet under-counts by one evening shake)');
+check('fat = 61 (sheet wrongly says 58)',      Math.round(santiMon.totals.fat), 61);
+check('carbs = 173 (sheet wrongly says 152)',  Math.round(santiMon.totals.carbs), 173);
+check('protein = 90 (sheet wrongly says 70)',  Math.round(santiMon.totals.protein), 90);
+check('fiber = 33 (sheet wrongly says 27)',    Math.round(santiMon.totals.fiber), 33);
+// Proof this is the sheet's bug and not a modelling error: subtract exactly one
+// evening shake from our totals and the sheet's own macro figures reappear.
+const shake = food('combo-shake-truvani-banana');
+check('our totals minus one shake reproduce the sheet exactly', [
+  Math.round(santiMon.totals.fat - shake.fat),
+  Math.round(santiMon.totals.carbs - shake.carbs),
+  Math.round(santiMon.totals.protein - shake.protein),
+  Math.round(santiMon.totals.fiber - shake.fiber),
+], [58, 152, 70, 27]);
+
+group('over-target behaviour');
+const bigRows = [...santiRows, row(MON, 'Santi', 'extra', 'pc-coconut-crusted-tofu')];
+const over = buildDay({ dateKey: MON, person: 'Santi', foods, defaults, logRows: bigRows, dayRow: { date: MON, person: 'Santi', status: 'tracked' } });
+ok('remaining goes negative when over target', remainingFor(over.totals, target.Santi) < 0);
+
+group('materialized days stop pre-ticking defaults');
+const partial = buildDay({
+  dateKey: MON, person: 'Santi', foods, defaults,
+  logRows: [row(MON, 'Santi', 'breakfast', 'combo-yogurt-granola')],
+  dayRow: { date: MON, person: 'Santi', status: 'tracked' },
+});
+check('only the logged item counts', round2(partial.totals.cal), 248.88);
+check('the skipped shake is still offered', partial.slots.breakfast.some((e) => e.foodId === 'combo-shake-truvani-banana' && !e.checked), true);
+
+group('not-tracked days');
+const censored = buildDay({ dateKey: MON, person: 'Santi', foods, defaults, logRows: santiRows, dayRow: { date: MON, person: 'Santi', status: 'not_tracked' } });
+check('a not-tracked day totals zero', censored.totals.cal, 0);
+
+group('history keeps its own numbers');
+const stale = buildDay({
+  dateKey: MON, person: 'Santi', foods, defaults,
+  logRows: [{ date: MON, person: 'Santi', slot: 'dinner', food_id: 'pc-tofu-parm', food_name: 'PC tofu parm', servings: 1, cal: 999, fat: 1, carbs: 1, protein: 1, fiber: 1 }],
+  dayRow: { date: MON, person: 'Santi', status: 'tracked' },
+});
+check('log rows win over the current food library', stale.totals.cal, 999);
+
+const orphan = buildDay({
+  dateKey: MON, person: 'Santi', foods, defaults,
+  logRows: [{ date: MON, person: 'Santi', slot: 'dinner', food_id: 'deleted-thing', food_name: 'Deleted meal', servings: 1, cal: 500, fat: 0, carbs: 0, protein: 0, fiber: 0 }],
+  dayRow: { date: MON, person: 'Santi', status: 'tracked' },
+});
+check('a deleted food does not erase history', orphan.totals.cal, 500);
+
+group('trend series and gaps');
+const series = buildSeries({
+  person: 'Santi', days: 5, foods, defaults, target: target.Santi, endKey: '2025-05-30',
+  logRows: santiRows,
+  dayRows: [
+    { date: MON, person: 'Santi', status: 'tracked' },
+    { date: '2025-05-28', person: 'Santi', status: 'not_tracked' },
+  ],
+});
+check('five points requested', series.points.length, 5);
+check('untouched days are null', series.points.filter((p) => p.status === 'no_data').length, 3);
+check('a not-tracked day is a null point, not a zero', series.points.find((p) => p.date === '2025-05-28').cal, null);
+check('the tracked day carries its total', Math.round(series.points.find((p) => p.date === MON).cal), 1544);
+check('summary counts the untracked day separately', series.summary.untracked, 1);
+check('average ignores gaps', Math.round(series.summary.average), 1544);
+
+group('summary banding');
+const band = summarize(
+  [{ status: 'tracked', cal: 1840 }, { status: 'tracked', cal: 1500 }, { status: 'tracked', cal: 2200 }, { status: 'not_tracked', cal: null }],
+  1840
+);
+check('on target / under / over / untracked', [band.onTarget, band.under, band.over, band.untracked], [1, 1, 1, 1]);
+
+group('rolling average preserves gaps');
+const roll = rollingAverage([{ date: 'a', cal: 100 }, { date: 'b', cal: null }, { date: 'c', cal: 200 }], 7);
+check('null stays null', roll[1].cal, null);
+check('mean skips the gap', roll[2].cal, 150);
+
+function row(date, person, slot, foodId) {
+  const f = food(foodId);
+  return { date, person, slot, food_id: foodId, food_name: f.name, servings: 1, cal: f.cal, fat: f.fat, carbs: f.carbs, protein: f.protein, fiber: f.fiber };
+}
+
+const s = document.getElementById('summary');
+s.className = fail === 0 ? 'ok' : 'bad';
+s.textContent = fail === 0 ? `ALL ${pass} TESTS PASSED` : `${fail} FAILED, ${pass} passed`;
+document.title = fail === 0 ? `PASS (${pass})` : `FAIL (${fail})`;
+</script>
