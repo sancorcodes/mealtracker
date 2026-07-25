@@ -52,7 +52,7 @@ that no bug, no runaway loop and no leaked address can cost you real money.
 
 This is the one that protects you absolutely, because it applies to everything on the account.
 
-1. Go to **Settings → Limits**.
+1. Go to **https://platform.claude.com/settings/limits**.
 2. Under **Spend limits**, click **Set spend limit** (or **Change Limit** if one exists).
 3. Enter **5**.
 
@@ -62,40 +62,44 @@ number you actually want.
 
 #### 2c. Create a workspace for the app
 
-A workspace is a labelled box for API keys. It's worth the extra two minutes for two reasons: you
-get a second spending limit specific to this app, and you get a one-click kill switch (see 2e).
+A workspace is a labelled box for API keys. It's worth the extra two minutes because it gives you a
+one-click kill switch (see 2e).
 
-1. Go to **Settings → Workspaces**.
+1. Go to **https://platform.claude.com/settings/workspaces**.
 2. Click **Create workspace** (some views label it **Add Workspace**).
 3. Name it `meals-app`, pick any colour, click **Create**.
 
-#### 2d. Set the workspace's own limit, then create the key *inside* it
+#### 2d. Create the key *inside* the workspace
 
-1. Click `meals-app` in the workspace list to open it.
-2. Open the **Limits** tab and set a spend limit of **2**. A workspace limit can only be set
-   *lower* than the organization's, which is why 2b came first.
-
-   > If this tab only offers rate limits and spend *notifications* rather than a hard spend limit,
-   > don't worry about it — the $5 organization limit from 2b is the one doing the real work. Set a
-   > notification threshold of $1 instead so you hear about it early.
-
-3. Open the **API Keys** tab — **this specific tab, while inside the workspace**.
-4. Click **Create Key**, name it `meals-app`, and click **Create Key** again.
-5. Copy the key now. You cannot view it again afterwards; if you lose it, delete it and make
+1. Click `meals-app` in the workspace list. The console switches into that workspace — you'll see
+   its name in the selector at the top left, and the address bar will read
+   `/settings/workspaces/wrkspc_…`.
+2. Click **API keys** in the left sidebar. Confirm the workspace selector still says `meals-app`.
+3. Click **Create key**, name it `meals-app`, and confirm.
+4. Copy the key now. You cannot view it again afterwards; if you lose it, delete it and make
    another.
 
-> **This is the step that's easy to get wrong.** If you create a key from the general account
-> settings page instead of from inside the workspace, it lands in the **Default Workspace** — and
-> the Default Workspace is the one workspace that *cannot* have limits set on it. Keys also cannot
-> be moved between workspaces afterwards. If you realise you did this, just delete that key and
-> create a new one from the workspace's own **API Keys** tab.
+> **This is the step that's easy to get wrong.** A key created from the general account settings
+> page instead of from inside the workspace lands in the **Default Workspace** — the one workspace
+> that cannot have limits set on it — and keys **cannot be moved between workspaces** afterwards.
+> If you realise you did this, delete that key and create a new one from inside `meals-app`.
+
+> **On per-workspace spend limits:** the console has been reorganized, and opening a workspace now
+> switches the whole console into that workspace's context rather than showing a Limits tab. If a
+> per-workspace spend limit is available it'll be on the workspaces *list* page, probably behind a
+> **…** menu on the row. It's optional — the organization limit from 2b covers this workspace too,
+> and is the stronger control of the two.
 
 #### 2e. Know where the kill switch is
 
-If you ever suspect the script's address has leaked, or the app starts behaving oddly, open
-**Settings → Workspaces**, click the **…** menu next to `meals-app`, and choose **Archive**. That
-instantly revokes every key in the workspace and stops all spending. It cannot be undone, but
-recovering is just making a new workspace and key and pasting the new key into the script.
+If you ever suspect the script's address has leaked, or the app starts behaving oddly, go to
+**https://platform.claude.com/settings/workspaces**, click the **…** menu next to `meals-app`, and
+choose **Archive**. That instantly revokes every key in the workspace and stops all spending. It
+cannot be undone, but recovering is just making a new workspace and key and pasting the new key
+into the script.
+
+Simpler still if you only want to stop one key: open the workspace, go to **API keys**, and delete
+the key. Same effect, and you can make another immediately.
 
 That's a heavier hammer than rotating `SHARED_TOKEN` (see the troubleshooting table), so use it
 when you want everything stopped now and sorted out afterwards.
@@ -250,8 +254,8 @@ tap Save. Values it wasn't confident about are outlined in amber. This matters b
 number would follow that meal around forever.
 
 **Costs.** Roughly half a cent per card scanned. Scanning four new meals a week is about 15 cents a
-month. The $5 organization limit and the $2 workspace limit are there so a mistake can't become
-expensive — you'd have to scan several thousand cards in a month to reach either.
+month. The $5 organization limit is there so a mistake can't become expensive — you'd have to scan
+several thousand cards in a month to reach it.
 
 You can see exactly what's been spent at any time on the **Usage** page in the console, filtered to
 the `meals-app` workspace.
