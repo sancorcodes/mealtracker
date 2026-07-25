@@ -189,12 +189,30 @@ command and why it will still work in five years.
 **First time:**
 
 ```bash
-cd ~/Developer/mealtracker
-gh auth login
+cd ~/Developer/mealtracker && gh auth login
 ```
 
-That opens a browser where you approve access — no password is typed anywhere, and I never see
-your credentials. Then:
+This asks a short series of questions. Answer them like this:
+
+| Question | Answer |
+|---|---|
+| Where do you use GitHub? | **GitHub.com** |
+| What is your preferred protocol for Git operations on this host? | **HTTPS** |
+| Authenticate Git with your GitHub credentials? | **Y** |
+| How would you like to authenticate GitHub CLI? | **Login with a web browser** |
+
+Use the arrow keys to move between options and Enter to choose.
+
+It then prints a **one-time code** (like `A1B2-C3D4`) and waits. Note the code, press Enter, and
+your browser opens a GitHub page asking for it. Paste it in, click **Continue**, then **Authorize
+github**. Back in Terminal you should see `✓ Logged in as …`.
+
+Pick **HTTPS** rather than SSH — SSH needs a key pair you'd have to generate and register first,
+for no benefit here. And **"Login with a web browser"** is what keeps this password-free: GitHub
+issues the CLI a token once you approve it in the browser, so no password is ever typed into the
+terminal.
+
+Then:
 
 ```bash
 gh repo create mealtracker --private --source=. --push
