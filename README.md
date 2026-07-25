@@ -33,15 +33,72 @@ nowhere else.
 
 ### 2. Get an API key for photo reading
 
-This is what reads the nutrition cards. It's billed separately from your Claude subscription — your
-Max plan does not cover it — but at roughly half a cent per photo, the $5 minimum will last years.
+This is what reads the nutrition cards. It is billed separately from your Claude Max subscription —
+Max does not cover API use and gives you no API credit — but at roughly half a cent per photo, the
+minimum top-up will last years.
 
-1. Go to [console.anthropic.com](https://console.anthropic.com) and sign in.
-2. Create a **new workspace** called something like `meals-app`, and set a **monthly spend limit of
-   $2** on it. This is the safety net: even in the worst case, nothing can run up a real bill.
-3. Inside that workspace, create an **API key**. Copy it. You'll paste it in the next step and
-   won't be able to see it again afterwards.
-4. Add $5 of credit to the account if you haven't already.
+The point of the next few steps is to build a spending cage around this key *before* it exists, so
+that no bug, no runaway loop and no leaked address can cost you real money.
+
+#### 2a. Create the account
+
+1. Go to [console.anthropic.com](https://console.anthropic.com) and sign in. Use the same email as
+   your Claude account if you like; it's a separate system either way, and signing in creates an
+   "organization" with you as its admin.
+2. Go to **Settings → Billing** and add a payment method, then buy the smallest credit top-up
+   offered (a few dollars). Nothing works until there's credit on the account.
+
+#### 2b. Set an organization-wide spend limit — the real backstop
+
+This is the one that protects you absolutely, because it applies to everything on the account.
+
+1. Go to **Settings → Limits**.
+2. Under **Spend limits**, click **Set spend limit** (or **Change Limit** if one exists).
+3. Enter **5**.
+
+Your account starts on the "Start" tier, whose built-in ceiling is **$500 a month**. That is the
+number you are replacing. Left alone, $500 is what stands between you and a mistake; $5 is the
+number you actually want.
+
+#### 2c. Create a workspace for the app
+
+A workspace is a labelled box for API keys. It's worth the extra two minutes for two reasons: you
+get a second spending limit specific to this app, and you get a one-click kill switch (see 2e).
+
+1. Go to **Settings → Workspaces**.
+2. Click **Create workspace** (some views label it **Add Workspace**).
+3. Name it `meals-app`, pick any colour, click **Create**.
+
+#### 2d. Set the workspace's own limit, then create the key *inside* it
+
+1. Click `meals-app` in the workspace list to open it.
+2. Open the **Limits** tab and set a spend limit of **2**. A workspace limit can only be set
+   *lower* than the organization's, which is why 2b came first.
+
+   > If this tab only offers rate limits and spend *notifications* rather than a hard spend limit,
+   > don't worry about it — the $5 organization limit from 2b is the one doing the real work. Set a
+   > notification threshold of $1 instead so you hear about it early.
+
+3. Open the **API Keys** tab — **this specific tab, while inside the workspace**.
+4. Click **Create Key**, name it `meals-app`, and click **Create Key** again.
+5. Copy the key now. You cannot view it again afterwards; if you lose it, delete it and make
+   another.
+
+> **This is the step that's easy to get wrong.** If you create a key from the general account
+> settings page instead of from inside the workspace, it lands in the **Default Workspace** — and
+> the Default Workspace is the one workspace that *cannot* have limits set on it. Keys also cannot
+> be moved between workspaces afterwards. If you realise you did this, just delete that key and
+> create a new one from the workspace's own **API Keys** tab.
+
+#### 2e. Know where the kill switch is
+
+If you ever suspect the script's address has leaked, or the app starts behaving oddly, open
+**Settings → Workspaces**, click the **…** menu next to `meals-app`, and choose **Archive**. That
+instantly revokes every key in the workspace and stops all spending. It cannot be undone, but
+recovering is just making a new workspace and key and pasting the new key into the script.
+
+That's a heavier hammer than rotating `SHARED_TOKEN` (see the troubleshooting table), so use it
+when you want everything stopped now and sorted out afterwards.
 
 ### 3. Set up the script
 
@@ -193,7 +250,11 @@ tap Save. Values it wasn't confident about are outlined in amber. This matters b
 number would follow that meal around forever.
 
 **Costs.** Roughly half a cent per card scanned. Scanning four new meals a week is about 15 cents a
-month. The $2 workspace cap is there so a mistake can't become expensive.
+month. The $5 organization limit and the $2 workspace limit are there so a mistake can't become
+expensive — you'd have to scan several thousand cards in a month to reach either.
+
+You can see exactly what's been spent at any time on the **Usage** page in the console, filtered to
+the `meals-app` workspace.
 
 ---
 
@@ -204,7 +265,7 @@ month. The $2 workspace cap is there so a mistake can't become expensive.
 | "Got a web page instead of data" | The deployment's access isn't set to "Anyone". Redeploy with that setting. |
 | "Wrong token" | The token in the app's Settings doesn't match `SHARED_TOKEN` in the script. |
 | "The API key was rejected" | Re-paste `ANTHROPIC_API_KEY` in the script properties. |
-| "Out of API credit" | Top up at console.anthropic.com. |
+| "Out of API credit" | Either genuinely out of credit, or you've hit the $5 spend limit from step 2b. Check **Settings → Limits** and the **Usage** page before topping up — at half a cent a scan, hitting $5 means something is wrong, not that you're scanning a lot. |
 | Sync dot stays amber | Changes are queued. It's normal offline; if it persists online, open Settings → Sync and read the message under the boxes. |
 | You edited the sheet and the app didn't notice | Tap the dot in the top right to sync. |
 | You think the address leaked | Change `SHARED_TOKEN` in the script properties, then update it in both phones' Settings. |
