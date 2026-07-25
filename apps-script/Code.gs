@@ -505,8 +505,13 @@ function selfTest() {
 
   var ss = openSheet_();
   Object.keys(TABS).forEach(function (t) { ensureTab_(t); });
-  Logger.log('Sheet "%s" is reachable and all %s tabs exist.', ss.getName(), Object.keys(TABS).length);
+
+  // String()-wrap the counts: Logger's %s renders a number as "5.0", which
+  // reads like something went wrong when it hasn't.
+  Logger.log('Sheet "%s" is reachable and all %s tabs exist.',
+    ss.getName(), String(Object.keys(TABS).length));
   Logger.log('Rows — Foods: %s, Log: %s, Days: %s',
-    readTab_('Foods').length, readTab_('Log').length, readTab_('Days').length);
+    String(readTab_('Foods').length), String(readTab_('Log').length), String(readTab_('Days').length));
+  Logger.log('Empty tabs are expected until the app syncs for the first time.');
   return 'OK';
 }

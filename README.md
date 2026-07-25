@@ -140,8 +140,17 @@ phones never have to.
    click **Advanced** → **Go to Meals backend**. That warning is about the script being yours
    rather than a published product, not about it being unsafe.
 
-   If it worked, the log will say the sheet is reachable and the tabs were created. Go and look at
-   the sheet — it should now have `People`, `Foods`, `Defaults`, `Log` and `Days` tabs.
+   If it worked, the log will say the sheet is reachable and all 5 tabs exist, and report zero rows
+   in Foods, Log and Days.
+
+   **Zero rows is correct here.** All the script has done is create the tabs and write their header
+   rows. Your meals and food library arrive later, the first time you tap **Sync now** on a phone
+   (step 4).
+
+   Now go and look at the sheet. If you already had it open in another browser tab, **refresh that
+   page** — Google Sheets won't show tabs a script added while you were looking at it. Along the
+   bottom you should see `People`, `Foods`, `Defaults`, `Log` and `Days`, each with a bold header
+   row. The original blank `Sheet1` will still be there; it's harmless, delete it if you like.
 
 7. Click **Deploy** → **New deployment**. Click the gear next to "Select type" and choose
    **Web app**. Then:
