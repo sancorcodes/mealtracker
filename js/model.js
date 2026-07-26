@@ -102,7 +102,16 @@ export function buildDay({
       entries.push({
         key: `${slot}:${row.food_id}`,
         foodId: row.food_id,
-        name: row.food_name ?? food?.name ?? row.food_id,
+        // The CURRENT name wins, falling back to the one recorded at the time.
+        //
+        // Nutrition is deliberately frozen into the log row so that correcting
+        // a meal's calories can't rewrite months of history — but names are not
+        // nutrition. Freezing those too meant renaming a food left every day
+        // you'd already logged showing the old label indefinitely, which reads
+        // as the rename having failed. The stored name still covers the case
+        // that matters: a food deleted from the library, where there is no
+        // current name to fall back to.
+        name: food?.name ?? row.food_name ?? row.food_id,
         serving: food?.serving ?? '',
         servings: row.servings ?? 1,
         nutrition: pickMacros(row),

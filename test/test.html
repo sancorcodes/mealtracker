@@ -261,6 +261,32 @@ const stale = day({
   dayRow: { date: MON, person: 'Santi', status: 'tracked' },
 });
 check('log rows win over the current library', stale.totals.cal, 999);
+
+// Numbers are frozen; names are not. A rename has to reach days already
+// logged, or it looks like the rename silently failed.
+const renamedLater = day({
+  dateKey: MON, person: 'Santi',
+  logRows: [{ ...row(MON, 'Santi', 'breakfast', 'item-milk-coffee'), food_name: 'Milk — coffee' }],
+  dayRow: { date: MON, person: 'Santi', status: 'tracked' },
+});
+check('an old row shows the current name',
+  renamedLater.slots.breakfast.find((e) => e.foodId === 'item-milk-coffee').name,
+  'Coffee w/ milk');
+check('while still using its own recorded calories',
+  renamedLater.totals.cal, food('item-milk-coffee').cal);
+
+// But a food deleted from the library has no current name to fall back on,
+// so the recorded one must still show.
+check('a deleted food keeps the name it was logged with',
+  orphanName().slots.dinner[0].name, 'Deleted meal');
+function orphanName() {
+  return day({
+    dateKey: MON, person: 'Santi',
+    logRows: [{ date: MON, person: 'Santi', slot: 'dinner', food_id: 'gone-for-good',
+                food_name: 'Deleted meal', servings: 1, cal: 400, fat: 0, carbs: 0, protein: 0, fiber: 0 }],
+    dayRow: { date: MON, person: 'Santi', status: 'tracked' },
+  });
+}
 const orphan = day({
   dateKey: MON, person: 'Santi',
   logRows: [{ date: MON, person: 'Santi', slot: 'dinner', food_id: 'deleted-thing',

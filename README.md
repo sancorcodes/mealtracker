@@ -329,6 +329,12 @@ positional, so inserting a column shifts every value after it into the wrong fie
 meal's nutrition, days you already logged keep the values they were recorded with. Correcting a
 typo today shouldn't silently rewrite your history.
 
+**Names are the exception.** Renaming a food updates how it appears everywhere, including on days
+already logged, because a rename doesn't change what you ate — it's the same food with a better
+label. Only if a food is deleted from the library does an old day fall back to the name it was
+recorded with. (The CSV export still contains the name as recorded at the time, since that's meant
+to be the archive.)
+
 ---
 
 ## Things worth knowing
