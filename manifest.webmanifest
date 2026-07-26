@@ -9,8 +9,9 @@
   "background_color": "#1d2418",
   "theme_color": "#d8cfa8",
   "icons": [
-    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
-  ]
+    { "src": "icons/icon-192.png?v=2", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png?v=2", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png?v=2", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "_comment": "The ?v= on each icon is deliberate. Android bakes the icon into the installed app and Chrome only re-checks the manifest on its own slow schedule, so changing the artwork alone leaves the old icon on the home screen indefinitely. A new URL is the thing most likely to be noticed. Bump it whenever the artwork changes."
 }
