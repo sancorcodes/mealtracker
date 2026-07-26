@@ -11,7 +11,7 @@
 //
 // Bump CACHE whenever the shell changes.
 
-const CACHE = 'mealtracker-v3';
+const CACHE = 'mealtracker-v4';
 const NET_TIMEOUT_MS = 2500;
 
 const SHELL = [
@@ -36,9 +36,23 @@ const SHELL = [
 self.addEventListener('install', (e) => {
   e.waitUntil(
     caches.open(CACHE)
-      // addAll is all-or-nothing; one missing file would abort the whole
-      // install, so add individually and tolerate failures.
-      .then((c) => Promise.allSettled(SHELL.map((u) => c.add(u))))
+      // cache.add() goes through the browser's own HTTP cache, and GitHub Pages
+      // serves assets with a ten-minute max-age. That produced a genuinely
+      // confusing failure: a phone picked up new JavaScript but kept the old
+      // stylesheet, because one file happened to be revalidated and the other
+      // was served from Chrome's cache. Fetching with {cache: 'reload'} forces
+      // every shell file to come from the network, so the set is always
+      // internally consistent.
+      //
+      // Individually, not addAll(): that is all-or-nothing, so a single
+      // missing file would abort the whole install and leave the old worker
+      // in charge indefinitely.
+      .then((c) => Promise.allSettled(
+        SHELL.map((u) =>
+          fetch(new Request(u, { cache: 'reload' }))
+            .then((res) => (res.ok ? c.put(u, res) : Promise.reject(new Error(String(res.status)))))
+        )
+      ))
       .then(() => self.skipWaiting())
   );
 });

@@ -9,6 +9,11 @@ import { renderChart } from './chart.js';
 import { openScanSheet } from './scan.js';
 import { createSync } from './sync.js';
 
+// Bump on every deploy. Shown in Settings so you can tell, from the phone
+// itself, whether it is actually running the version you just pushed — which
+// otherwise takes a laptop and a browser console to find out.
+const BUILD = '2026-07-25d';
+
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => Array.from(document.querySelectorAll(sel));
 
@@ -500,7 +505,8 @@ function renderSettings() {
       `${state.data.log.length} logged items stored on this phone (${(est.usage / 1024 / 1024).toFixed(1)} MB).`;
   });
 
-  $('#version-note').textContent = `Meals · ${state.data.foods.length} foods · ${state.data.days.length} recorded days`;
+  $('#version-note').textContent =
+    `Meals · build ${BUILD} · ${state.data.foods.length} foods · ${state.data.days.length} recorded days`;
 }
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -775,6 +781,36 @@ async function boot() {
     const r = await sync.run({ force: true });
     toast(r.ok ? (r.pushed ? `Synced ${r.pushed} change${r.pushed === 1 ? '' : 's'}` : 'Up to date') : `Sync failed: ${r.error}`);
     if (r.ok) { await reloadRows(); rebuildDay(); if (state.screen === 'today') renderToday(); }
+  };
+
+  // Escape hatch for a phone stuck on an old copy of the app. Deliberately
+  // scoped to app FILES: it clears the caches and the service worker, and does
+  // not go near IndexedDB, so nothing you've logged can be lost by tapping it.
+  // It syncs first anyway, so anything queued is safely on the sheet before
+  // anything is thrown away.
+  $('#refresh-btn').onclick = async () => {
+    const btn = $('#refresh-btn');
+    btn.disabled = true;
+    btn.textContent = 'Syncing first…';
+    try {
+      if (sync?.config?.endpoint) await sync.run({ force: true });
+    } catch { /* proceed regardless — a failed sync must not block the repair */ }
+
+    btn.textContent = 'Clearing app files…';
+    try {
+      if ('serviceWorker' in navigator) {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map((r) => r.unregister()));
+      }
+      if (window.caches) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((k) => caches.delete(k)));
+      }
+    } catch { /* nothing useful to do; the reload below is still worth trying */ }
+
+    // Cache-busted so the reload cannot be answered from Chrome's own HTTP
+    // cache, which is what caused the stale-stylesheet problem in the first place.
+    location.replace(`${location.pathname}?fresh=${Date.now()}`);
   };
 
   $('#export-btn').onclick = async () => {
