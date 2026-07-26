@@ -1,13 +1,18 @@
-// sw.js — offline shell.
+// sw.js — offline support.
 //
-// Strategy: cache-first for the app's own files so it opens instantly with no
-// signal, and never touch the Apps Script endpoint (that's live data and must
-// not be served stale). Bump CACHE when files change so phones pick up updates.
+// Strategy: network-first with a short timeout, falling back to cache.
+//
+// The first version of this was cache-first, which opens instantly offline but
+// means a phone keeps showing the previous version of the app until some later
+// launch — you push a change, pick up your phone, and nothing has changed. The
+// app is only ~70 KB, so preferring the network costs a few hundred
+// milliseconds on a good connection and nothing at all on a bad one, since the
+// timeout drops straight to cache.
+//
+// Bump CACHE whenever the shell changes.
 
-// Bump this whenever the app's files change, or phones keep serving the old
-// ones from cache. Changing it makes the next launch fetch everything fresh and
-// drop the previous cache on activate.
-const CACHE = 'mealtracker-v2';
+const CACHE = 'mealtracker-v3';
+const NET_TIMEOUT_MS = 2500;
 
 const SHELL = [
   './',
@@ -31,8 +36,8 @@ const SHELL = [
 self.addEventListener('install', (e) => {
   e.waitUntil(
     caches.open(CACHE)
-      // addAll is all-or-nothing; one missing icon would abort the install, so
-      // add individually and tolerate failures.
+      // addAll is all-or-nothing; one missing file would abort the whole
+      // install, so add individually and tolerate failures.
       .then((c) => Promise.allSettled(SHELL.map((u) => c.add(u))))
       .then(() => self.skipWaiting())
   );
@@ -48,23 +53,46 @@ self.addEventListener('activate', (e) => {
 
 self.addEventListener('fetch', (e) => {
   const { request } = e;
-  if (request.method !== 'GET') return;                 // never cache pushes
+  if (request.method !== 'GET') return;                 // never cache writes
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;      // leave the sheet alone
 
-  e.respondWith(
-    caches.match(request).then((hit) => {
-      const live = fetch(request)
-        .then((res) => {
-          if (res && res.ok) {
-            const copy = res.clone();
-            caches.open(CACHE).then((c) => c.put(request, copy));
-          }
-          return res;
-        })
-        .catch(() => hit);
-      // Serve from cache immediately when we have it; refresh in the background.
-      return hit || live;
-    })
-  );
+  e.respondWith(networkFirst(request));
 });
+
+async function networkFirst(request) {
+  const cache = await caches.open(CACHE);
+
+  try {
+    const fresh = await withTimeout(fetch(request), NET_TIMEOUT_MS);
+    if (fresh && fresh.ok) {
+      cache.put(request, fresh.clone());
+      return fresh;
+    }
+    // A non-ok response (404, 500) is still an answer — but prefer a good
+    // cached copy over showing the user an error page.
+    const cached = await cache.match(request);
+    return cached || fresh;
+  } catch {
+    // Offline, or the network was too slow to wait for.
+    const cached = await cache.match(request);
+    if (cached) return cached;
+    // A navigation with nothing cached for this exact URL still ought to open
+    // the app rather than the browser's dinosaur.
+    if (request.mode === 'navigate') {
+      const shell = await cache.match('./index.html') || await cache.match('./');
+      if (shell) return shell;
+    }
+    throw new Error('offline and nothing cached');
+  }
+}
+
+function withTimeout(promise, ms) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('network timeout')), ms);
+    promise.then(
+      (v) => { clearTimeout(timer); resolve(v); },
+      (err) => { clearTimeout(timer); reject(err); }
+    );
+  });
+}

@@ -242,10 +242,20 @@ Then turn on GitHub Pages: on github.com open the repo → **Settings** → **Pa
 cd ~/Developer/mealtracker && git add -A && git commit -m "update" && git push
 ```
 
-Both phones pick up the change next time they open the app. If a change doesn't
-appear, the phone is serving its offline copy — the fix is to bump `CACHE` in
-`sw.js` (e.g. `mealtracker-v2` → `-v3`) and push again, which forces every phone
-to refetch on next launch.
+Both phones pick up the change next time they open the app, and reload
+themselves once when the new version takes over.
+
+If a change still doesn't appear, close the app fully (swipe it out of the
+recent-apps list, don't just background it) and reopen. GitHub Pages can also
+take a minute or two to publish. To check whether the problem is the server or
+the phone, run:
+
+```bash
+curl -s https://sancorcodes.github.io/mealtracker/sw.js | grep -o "mealtracker-v[0-9]*"
+```
+
+If that shows the version you just pushed, the server is fine and it's the
+phone's cache.
 
 ### When `apps-script/Code.gs` changes
 

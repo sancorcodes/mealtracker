@@ -807,11 +807,22 @@ async function boot() {
   });
   state._openedOn = state.dateKey;
 
-  // Offline caching is cache-first, which is right on a phone and maddening
-  // while developing — so it stays off on localhost.
+  // Offline support stays off on localhost — a cache sitting between me and my
+  // own edits is nothing but a nuisance while developing.
   const isLocalDev = ['localhost', '127.0.0.1'].includes(location.hostname);
   if ('serviceWorker' in navigator && location.protocol === 'https:' && !isLocalDev) {
     navigator.serviceWorker.register('sw.js').catch(() => {});
+
+    // When a new version takes over, reload once so the running page isn't left
+    // as a mix of old JS and new files. Without this you have to close and
+    // reopen the app by hand to see an update, which is exactly the trap this
+    // whole mechanism is supposed to spare you.
+    let reloading = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (reloading) return;   // guard: controllerchange can fire more than once
+      reloading = true;
+      location.reload();
+    });
   }
 }
 
