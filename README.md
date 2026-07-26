@@ -320,9 +320,13 @@ and contribute nothing, because that's the normal pattern. Tap **Track it** on a
 day behaves normally, with the usual breakfast pre-filled. Which days behave this way is per person
 and editable under **Settings → Days you track**.
 
-**The protein shake is four separate pieces** — Truvani powder, banana, PB powder and psyllium —
-grouped under one heading with a running total. All four start ticked; untick any one on a given day
-and the rest are unaffected. The components are:
+**The protein shake is one entry with four ingredients nested underneath it.** The parent row shows
+the shake's total and how many ingredients are in it; tap the row to fold the ingredients out, tap
+its tick to take the whole shake in or out at once. Each ingredient keeps its own tick, so dropping
+the banana leaves the rest alone. The parent's tick shows a dash when only some are in.
+
+It stays folded up by default so it takes one line rather than five, and remembers whether you left
+it open. The components are:
 
 | Component | Portion | Cal |
 |---|---|---|

@@ -219,29 +219,39 @@ body.on-today #main { padding-bottom: calc(var(--tabs-h) + var(--bar-h) + var(--
 .slot-buttons { display: flex; gap: 8px; padding: 10px; border-top: 2px solid var(--surface-2); }
 .slot-buttons .btn { flex: 1; }
 
-/* Grouped items — the protein shake and its parts. Inset so it reads as one
-   thing made of several, not five unrelated breakfast items. */
-.group-block {
-  border-bottom: 2px solid var(--surface-2);
-  background: var(--surface-2);
-  padding: 0 0 0 8px;
-  border-left: 5px solid var(--accent);
-}
-.group-block.is-empty { border-left-color: var(--ink-3); }
+/* Grouped items — the protein shake drawn as one parent entry with its
+   ingredients nested underneath. */
+.group-block { border-bottom: 2px solid var(--surface-2); }
 .group-block:last-child { border-bottom: 0; }
-.group-head {
-  display: flex; align-items: center; justify-content: space-between;
-  padding: 8px 11px 5px 3px;
+
+.item.is-parent { border-bottom: 0; }
+.group-tap { gap: 11px; }
+.caret {
+  flex: none; font-size: 11px; color: var(--ink-3);
+  width: 14px; text-align: center; align-self: center;
 }
-.group-title { font-size: 8.5px; color: var(--ink-2); }
-.group-cal {
-  font-family: var(--pixel); font-size: 9px; color: var(--ink-2);
-  font-variant-numeric: tabular-nums;
+.group-block.is-open .caret { color: var(--accent); }
+
+/* The tick is a button in its own right here — it means "all of it / none of
+   it", while the rest of the row expands. */
+.tick-btn { cursor: pointer; padding: 0; margin-left: 11px; }
+.item.is-parent.is-on .tick-btn { background: var(--accent); color: var(--accent-ink); }
+.tick-btn.is-partial { background: var(--surface); color: var(--accent); }
+
+/* The children sit in a recessed well with a rail down the left, so it reads as
+   "inside the shake" rather than as more breakfast items. */
+.group-children {
+  background: var(--surface-2);
+  border-top: 2px solid var(--surface-2);
+  margin-left: 22px;
+  border-left: 4px solid var(--accent);
 }
-.group-block .item { background: var(--surface); border-bottom: 2px solid var(--surface-2); }
-.group-block .item:last-child { border-bottom: 0; }
-.item.is-compact .item-tap { padding: 8px 11px; min-height: 40px; }
+.group-block.is-empty .group-children { border-left-color: var(--ink-3); }
+.group-children .item { background: var(--surface-2); border-bottom: 2px solid var(--surface); }
+.group-children .item:last-child { border-bottom: 0; }
+.item.is-compact .item-tap { padding: 8px 10px; min-height: 40px; gap: 9px; }
 .item.is-compact .item-name { font-size: 13px; }
+.item.is-compact .tick { width: 17px; height: 17px; font-size: 9px; }
 
 /* chips */
 .chips { display: flex; flex-wrap: wrap; gap: 7px; padding: 10px; }

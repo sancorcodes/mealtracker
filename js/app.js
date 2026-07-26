@@ -12,7 +12,7 @@ import { createSync } from './sync.js';
 // Bump on every deploy. Shown in Settings so you can tell, from the phone
 // itself, whether it is actually running the version you just pushed — which
 // otherwise takes a laptop and a browser console to find out.
-const BUILD = '2026-07-25d';
+const BUILD = '2026-07-25e';
 
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => Array.from(document.querySelectorAll(sel));
@@ -25,6 +25,9 @@ const state = {
   data: { foods: [], defaults: [], log: [], days: [], people: [] },
   day: null,
   foodFilter: '',
+  // Which nested groups are open. Remembered between launches so someone who
+  // fiddles with the shake daily isn't re-opening it every morning.
+  expandedGroups: new Set(),
 };
 
 let sync;
@@ -186,22 +189,7 @@ function renderSlot(slot, day) {
       list.append(itemRow(slot, block.entry));
       continue;
     }
-    // A grouped block — the protein shake and its parts. One header carrying
-    // the running total, then each component on its own line so any of them can
-    // come out without disturbing the rest.
-    const on = block.entries.filter((e) => e.checked);
-    const wrapBlock = document.createElement('div');
-    wrapBlock.className = 'group-block' + (on.length ? '' : ' is-empty');
-    const head = document.createElement('div');
-    head.className = 'group-head';
-    head.innerHTML = `
-      <span class="group-title">${escapeHtml(block.label)}</span>
-      <span class="group-cal">${on.length
-        ? fmt(on.reduce((a, e) => a + e.nutrition.cal * (e.servings ?? 1), 0))
-        : 'skipped'}</span>`;
-    wrapBlock.append(head);
-    for (const e of block.entries) wrapBlock.append(itemRow(slot, e, { compact: true }));
-    list.append(wrapBlock);
+    list.append(groupBlock(slot, block));
   }
 
   const bar = document.createElement('div');
@@ -225,6 +213,77 @@ function renderSlot(slot, day) {
 
   wrap.append(list);
   return wrap;
+}
+
+/**
+ * A grouped food (the protein shake) drawn as one parent entry with its
+ * ingredients nested underneath.
+ *
+ * The parent's tick governs the whole thing; each ingredient keeps its own.
+ * Collapsed by default, because the parent line already carries the number you
+ * usually want and four extra rows would push dinner off the screen.
+ */
+function groupBlock(slot, block) {
+  const on = block.entries.filter((e) => e.checked);
+  const all = block.entries.length;
+  const cal = on.reduce((a, e) => a + e.nutrition.cal * (e.servings ?? 1), 0);
+  const expanded = state.expandedGroups.has(block.group);
+
+  const wrap = document.createElement('div');
+  wrap.className = 'group-block' + (on.length ? '' : ' is-empty') + (expanded ? ' is-open' : '');
+
+  const parent = document.createElement('div');
+  parent.className = 'item is-parent' + (on.length ? ' is-on' : ' is-off');
+
+  // The tick is its own target so it can mean "all of it / none of it" while
+  // tapping the row means "show me the parts".
+  const tick = document.createElement('button');
+  tick.className = 'tick tick-btn' + (on.length && on.length < all ? ' is-partial' : '');
+  tick.innerHTML = on.length === all ? '✓' : on.length ? '–' : '';
+  tick.setAttribute('aria-label', on.length ? `Remove the whole ${block.label}` : `Add the whole ${block.label}`);
+  tick.setAttribute('aria-pressed', String(on.length > 0));
+  tick.onclick = (ev) => { ev.stopPropagation(); toggleGroup(slot, block.group); };
+  parent.append(tick);
+
+  const tap = document.createElement('button');
+  tap.className = 'item-tap group-tap';
+  tap.setAttribute('aria-expanded', String(expanded));
+  const summary = on.length === all ? `${all} ingredients`
+    : on.length ? `${on.length} of ${all} ingredients`
+    : 'skipped today';
+  tap.innerHTML = `
+    <span class="item-body">
+      <span class="item-name">${escapeHtml(block.label)}</span>
+      <span class="item-sub">${summary}</span>
+    </span>
+    <span class="item-cal">${on.length ? fmt(cal) : '0'}</span>
+    <span class="caret" aria-hidden="true">${expanded ? '▾' : '▸'}</span>`;
+  tap.onclick = () => {
+    expanded ? state.expandedGroups.delete(block.group) : state.expandedGroups.add(block.group);
+    store.setMeta('ui.expandedGroups', [...state.expandedGroups]);
+    renderToday();
+  };
+  parent.append(tap);
+  wrap.append(parent);
+
+  if (expanded) {
+    const kids = document.createElement('div');
+    kids.className = 'group-children';
+    for (const e of block.entries) kids.append(itemRow(slot, e, { compact: true }));
+    wrap.append(kids);
+  }
+  return wrap;
+}
+
+/** All of it or none of it — whichever the current state isn't. */
+async function toggleGroup(slot, group) {
+  const entries = state.day.slots[slot].filter((e) => e.group === group);
+  if (!entries.length) return;
+  const turnOn = !entries.some((e) => e.checked);
+  for (const e of entries) e.checked = turnOn;
+  state.day.totals = buildTotals(state.day);
+  renderTotals(state.day);
+  await persistDay();
 }
 
 function itemRow(slot, e, { compact = false } = {}) {
@@ -723,6 +782,7 @@ async function boot() {
   await store.seedIfEmpty();
   state.data = await store.loadAll();
   state.person = (await store.getMeta('person')) ?? state.data.people[0]?.person ?? 'Santi';
+  state.expandedGroups = new Set(await store.getMeta('ui.expandedGroups', []));
 
   sync = createSync({
     onStatus: (s) => {
