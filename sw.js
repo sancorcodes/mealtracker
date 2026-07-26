@@ -11,7 +11,7 @@
 //
 // Bump CACHE whenever the shell changes.
 
-const CACHE = 'mealtracker-v5';
+const CACHE = 'mealtracker-v6';
 const NET_TIMEOUT_MS = 2500;
 
 const SHELL = [
@@ -78,7 +78,22 @@ async function networkFirst(request) {
   const cache = await caches.open(CACHE);
 
   try {
-    const fresh = await withTimeout(fetch(request), NET_TIMEOUT_MS);
+    // {cache: 'no-cache'} forces revalidation against the server instead of
+    // letting Chrome answer from its own HTTP cache.
+    //
+    // This is the whole ballgame. GitHub Pages serves assets with a ten-minute
+    // max-age and a plain fetch() honours it, so "network-first" was still
+    // handing back stale files — and WHICH files were stale depended on what
+    // Chrome happened to be holding. That produced a phone running the new
+    // stylesheet and new food data against the OLD JavaScript: styled
+    // correctly, none of the new behaviour, and no obvious way to tell.
+    //
+    // The cost is one conditional request per file. The server answers 304
+    // when nothing changed, so bytes only move when something actually differs.
+    const fresh = await withTimeout(
+      fetch(request.url, { cache: 'no-cache', credentials: 'same-origin' }),
+      NET_TIMEOUT_MS
+    );
     if (fresh && fresh.ok) {
       cache.put(request, fresh.clone());
       return fresh;

@@ -246,9 +246,23 @@ Both phones pick up the change next time they open the app, and reload
 themselves once when the new version takes over.
 
 If a change still doesn't appear, close the app fully (swipe it out of the
-recent-apps list, don't just background it) and reopen. GitHub Pages can also
-take a minute or two to publish. To check whether the problem is the server or
-the phone, run:
+recent-apps list, don't just background it) and reopen, then check the build
+stamp at the bottom of Settings. If it's still wrong, use **Settings → Force
+refresh app files**.
+
+For a phone that's really stuck — particularly if it looks half-updated, e.g.
+new styling but old behaviour — clear Chrome's cache, which is a separate layer
+underneath the app's own:
+
+> Android **Settings → Apps → Chrome → Storage & cache → Clear cache**
+
+Use **Clear cache**, never **Clear storage**. Clear cache only drops downloaded
+copies of files. Clear storage would wipe the app's local database — your logged
+days and your sync settings — and you'd have to re-enter the script URL and
+token.
+
+GitHub Pages can also take a minute or two to publish. To check whether the
+problem is the server or the phone, run:
 
 ```bash
 curl -s https://sancorcodes.github.io/mealtracker/sw.js | grep -o "mealtracker-v[0-9]*"
