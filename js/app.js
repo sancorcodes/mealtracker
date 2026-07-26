@@ -1,7 +1,7 @@
 // app.js — screens and interactions.
 
 import {
-  SLOTS, SLOT_LABELS, MACROS, buildDay, buildSeries, materializeDay,
+  SLOTS, SLOT_LABELS, MACROS, buildDay, buildSeries, materializeDay, groupEntries,
   remainingFor, dayKey, shiftDay, formatDayLabel, parseDayKey, isToday, round2,
 } from './model.js';
 import * as store from './store.js';
@@ -37,8 +37,16 @@ function toast(msg, ms = 2200) {
   toast._t = setTimeout(() => { el.hidden = true; }, ms);
 }
 
+function personRecord(person) {
+  return state.data.people.find((p) => p.person === person);
+}
+
 function personTarget(person) {
-  return state.data.people.find((p) => p.person === person)?.calorie_target ?? 2000;
+  return personRecord(person)?.calorie_target ?? 2000;
+}
+
+function untrackedDaysFor(person) {
+  return personRecord(person)?.untracked_days ?? [];
 }
 
 function foodById(id) {
@@ -70,6 +78,7 @@ function rebuildDay() {
     defaults: state.data.defaults,
     logRows: currentRows(),
     dayRow: currentDayRow(),
+    untrackedDays: untrackedDaysFor(state.person),
   });
   return state.day;
 }
@@ -167,35 +176,27 @@ function renderSlot(slot, day) {
     list.append(empty);
   }
 
-  for (const e of entries) {
-    const row = document.createElement('div');
-    row.className = 'item' + (e.checked ? ' is-on' : ' is-off');
-
-    const tap = document.createElement('button');
-    tap.className = 'item-tap';
-    tap.setAttribute('aria-pressed', String(e.checked));
-    tap.innerHTML = `
-      <span class="tick" aria-hidden="true">✓</span>
-      <span class="item-body">
-        <span class="item-name">${escapeHtml(e.name)}${e.orphaned ? ' <span class="badge badge-warn">removed</span>' : ''}</span>
-        ${e.serving ? `<span class="item-sub">${escapeHtml(e.serving)}</span>` : ''}
-      </span>
-      <span class="item-cal">${fmt(e.nutrition.cal * (e.servings ?? 1))}</span>`;
-    tap.onclick = () => toggleEntry(slot, e.key);
-    row.append(tap);
-
-    // Non-default items were added by hand, so offer a way to take them away
-    // entirely rather than just unticking.
-    if (!e.isDefault) {
-      const x = document.createElement('button');
-      x.className = 'item-x';
-      x.textContent = '✕';
-      x.title = `Remove ${e.name}`;
-      x.setAttribute('aria-label', `Remove ${e.name}`);
-      x.onclick = (ev) => { ev.stopPropagation(); removeEntry(slot, e.key); };
-      row.append(x);
+  for (const block of groupEntries(entries)) {
+    if (block.type === 'item') {
+      list.append(itemRow(slot, block.entry));
+      continue;
     }
-    list.append(row);
+    // A grouped block — the protein shake and its parts. One header carrying
+    // the running total, then each component on its own line so any of them can
+    // come out without disturbing the rest.
+    const on = block.entries.filter((e) => e.checked);
+    const wrapBlock = document.createElement('div');
+    wrapBlock.className = 'group-block' + (on.length ? '' : ' is-empty');
+    const head = document.createElement('div');
+    head.className = 'group-head';
+    head.innerHTML = `
+      <span class="group-title">${escapeHtml(block.label)}</span>
+      <span class="group-cal">${on.length
+        ? fmt(on.reduce((a, e) => a + e.nutrition.cal * (e.servings ?? 1), 0))
+        : 'skipped'}</span>`;
+    wrapBlock.append(head);
+    for (const e of block.entries) wrapBlock.append(itemRow(slot, e, { compact: true }));
+    list.append(wrapBlock);
   }
 
   const bar = document.createElement('div');
@@ -219,6 +220,37 @@ function renderSlot(slot, day) {
 
   wrap.append(list);
   return wrap;
+}
+
+function itemRow(slot, e, { compact = false } = {}) {
+  const row = document.createElement('div');
+  row.className = 'item' + (e.checked ? ' is-on' : ' is-off') + (compact ? ' is-compact' : '');
+
+  const tap = document.createElement('button');
+  tap.className = 'item-tap';
+  tap.setAttribute('aria-pressed', String(e.checked));
+  tap.innerHTML = `
+    <span class="tick" aria-hidden="true">✓</span>
+    <span class="item-body">
+      <span class="item-name">${escapeHtml(e.name)}${e.orphaned ? ' <span class="badge badge-warn">removed</span>' : ''}</span>
+      ${e.serving ? `<span class="item-sub">${escapeHtml(e.serving)}</span>` : ''}
+    </span>
+    <span class="item-cal">${fmt(e.nutrition.cal * (e.servings ?? 1))}</span>`;
+  tap.onclick = () => toggleEntry(slot, e.key);
+  row.append(tap);
+
+  // Non-default items were added by hand, so offer a way to take them away
+  // entirely rather than just unticking.
+  if (!e.isDefault) {
+    const x = document.createElement('button');
+    x.className = 'item-x';
+    x.textContent = '✕';
+    x.title = `Remove ${e.name}`;
+    x.setAttribute('aria-label', `Remove ${e.name}`);
+    x.onclick = (ev) => { ev.stopPropagation(); removeEntry(slot, e.key); };
+    row.append(x);
+  }
+  return row;
 }
 
 function renderTotals(day) {
@@ -411,6 +443,8 @@ function renderSettings() {
     };
   }
 
+  renderTrackDays();
+
   // defaults, grouped by person then slot
   const host = $('#defaults-card');
   host.innerHTML = '';
@@ -467,6 +501,44 @@ function renderSettings() {
   });
 
   $('#version-note').textContent = `Meals · ${state.data.foods.length} foods · ${state.data.days.length} recorded days`;
+}
+
+const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+function renderTrackDays() {
+  const host = $('#trackdays-card');
+  host.innerHTML = '';
+  for (const p of state.data.people) {
+    const untracked = new Set(p.untracked_days ?? []);
+    const wrap = document.createElement('div');
+    wrap.className = 'defaults-group';
+    wrap.innerHTML = `<h4>${escapeHtml(p.person)}</h4>`;
+    const rail = document.createElement('div');
+    rail.className = 'day-rail';
+    for (const d of WEEKDAYS) {
+      const b = document.createElement('button');
+      const tracked = !untracked.has(d);
+      b.className = 'daychip' + (tracked ? ' is-on' : '');
+      b.textContent = d[0];
+      b.title = `${p.person}: ${d} ${tracked ? 'tracked' : 'not tracked'} by default`;
+      b.setAttribute('aria-label', b.title);
+      b.setAttribute('aria-pressed', String(tracked));
+      b.onclick = async () => {
+        const next = new Set(p.untracked_days ?? []);
+        next.has(d) ? next.delete(d) : next.add(d);
+        // Keep the stored order stable so the sheet doesn't churn.
+        const list = WEEKDAYS.filter((x) => next.has(x));
+        await store.savePerson({ ...p, untracked_days: list });
+        p.untracked_days = list;
+        renderTrackDays();
+        if (state.screen === 'today') { rebuildDay(); }
+        sync?.nudge();
+      };
+      rail.append(b);
+    }
+    wrap.append(rail);
+    host.append(wrap);
+  }
 }
 
 function renderFoodList() {

@@ -56,7 +56,11 @@ export function renderChart({ points, target }) {
   const avgRuns = runs(avg);
 
   const targetY = y(target);
-  const gridVals = [lo + span * 0.15, target, lo + span * 0.85];
+  // Drop any gridline that would sit on top of the target line — with only a
+  // day or two of data the range is tight and the labels collide.
+  const gridVals = [lo + span * 0.15, target, lo + span * 0.85].filter(
+    (v, i) => i === 1 || Math.abs(y(v) - targetY) > 11
+  );
 
   const dots = points
     .map((p, i) =>

@@ -69,11 +69,16 @@ export function formatDayLabel(key) {
 // default breakfast in your history, which would be a lie.
 // ---------------------------------------------------------------------------
 
-export function buildDay({ dateKey, person, foods, defaults, logRows = [], dayRow = null }) {
+export function buildDay({
+  dateKey, person, foods, defaults, logRows = [], dayRow = null, untrackedDays = [],
+}) {
   const foodById = new Map(foods.map((f) => [f.id, f]));
   const weekday = weekdayOf(dateKey);
   const materialized = Boolean(dayRow) || logRows.length > 0;
-  const status = dayRow?.status ?? 'tracked';
+  // An explicit choice always wins. Otherwise some weekdays start life as
+  // not-tracked — days you don't normally log shouldn't need dismissing every
+  // week, and shouldn't quietly become zeros in the trend either.
+  const status = dayRow?.status ?? (untrackedDays.includes(weekday) ? 'not_tracked' : 'tracked');
 
   // Sorted by the explicit `order` field: storage hands these back in key order,
   // which is alphabetical, and would list breakfast as shake→yogurt→milk.
@@ -104,6 +109,9 @@ export function buildDay({ dateKey, person, foods, defaults, logRows = [], dayRo
         checked: true,
         isDefault: offered.some((d) => d.slot === slot && d.food_id === row.food_id),
         orphaned: !food,
+        group: food?.group ?? null,
+        groupLabel: food?.group_label ?? null,
+        groupOrder: food?.group_order ?? 0,
       });
       seen.add(row.food_id);
     }
@@ -124,10 +132,24 @@ export function buildDay({ dateKey, person, foods, defaults, logRows = [], dayRo
         checked: materialized ? false : Boolean(def.on),
         isDefault: true,
         orphaned: false,
+        group: food.group ?? null,
+        groupLabel: food.group_label ?? null,
+        groupOrder: food.group_order ?? 0,
       });
     }
 
-    slots[slot] = entries;
+    // Keep the slot in the order you set in Settings, not the order rows came
+    // back from storage. Without this the list visibly reshuffles the moment
+    // you tick anything, because saved rows arrive sorted by food id.
+    // Anything not in the defaults (added by hand today) keeps its own order,
+    // after the regulars.
+    const orderOf = new Map(
+      offered.filter((d) => d.slot === slot).map((d) => [d.food_id, d.order ?? 99])
+    );
+    slots[slot] = entries
+      .map((e, i) => ({ e, k: orderOf.has(e.foodId) ? orderOf.get(e.foodId) : 1000 + i }))
+      .sort((a, b) => a.k - b.k)
+      .map((d) => d.e);
   }
 
   const counted = status === 'not_tracked' ? [] : Object.values(slots).flat().filter((e) => e.checked);
@@ -162,6 +184,30 @@ export function sumEntries(entries) {
     for (const m of MACROS) totals[m] += (e.nutrition[m] ?? 0) * mult;
   }
   return totals;
+}
+
+/**
+ * Split a slot's entries into runs for display: grouped foods (the protein
+ * shake and its parts) collapse into one block, everything else stays loose.
+ * A group's position is where its first member appeared, so the day keeps the
+ * order you set in Settings.
+ */
+export function groupEntries(entries) {
+  const out = [];
+  const byGroup = new Map();
+  for (const e of entries) {
+    if (!e.group) { out.push({ type: 'item', entry: e }); continue; }
+    if (!byGroup.has(e.group)) {
+      const block = { type: 'group', group: e.group, label: e.groupLabel ?? e.group, entries: [] };
+      byGroup.set(e.group, block);
+      out.push(block);
+    }
+    byGroup.get(e.group).entries.push(e);
+  }
+  for (const block of byGroup.values()) {
+    block.entries.sort((a, b) => (a.groupOrder ?? 0) - (b.groupOrder ?? 0));
+  }
+  return out;
 }
 
 /** Remaining calories against a target. Negative means over. */

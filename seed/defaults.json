@@ -1,22 +1,55 @@
 {
-  "version": 1,
-  "generated_from": "Google Sheet 196gp3lCGIC2N-RZ2Zbmqpa6OzYXUV4LOribd61Hhqkw (tab: 'New + Improved Planner - week of may 25')",
+  "version": 2,
+  "generated_from": "Google Sheet 196gp3lCGIC2N-RZ2Zbmqpa6OzYXUV4LOribd61Hhqkw (tab: 'New + Improved Planner - week of may 25'), plus later changes requested directly",
   "notes": [
     "'days' lists the weekdays an item is offered on. 'on' is whether it starts ticked.",
-    "Items with on=false still appear on the day as a one-tap chip \u2014 they are offered, not assumed.",
-    "Shawn defaults to his smaller yogurt/granola portion every day. The source sheet used the full-size portion on one Sunday; treated as a manual variation rather than a rule, so it is a tap to change.",
-    "Evening gummies are a separate entry from morning gummies because the sheet logs them twice on most days."
+    "Items with on=false still appear on the day as a one-tap chip - they are offered, not assumed.",
+    "Shawn defaults to his smaller yogurt/granola portion every day.",
+    "Evening gummies are a separate entry from morning gummies because the sheet logs them twice on most days.",
+    "untracked_days lists weekdays that start as 'not tracked'. Those days show as gaps in Trends unless you tap 'Track it'."
   ],
   "people": [
     {
       "person": "Santi",
       "calorie_target": 1840,
-      "active": true
+      "active": true,
+      "untracked_days": [
+        "Fri",
+        "Sat",
+        "Sun"
+      ]
     },
     {
       "person": "Shawn",
       "calorie_target": 1740,
-      "active": true
+      "active": true,
+      "untracked_days": [
+        "Fri",
+        "Sat",
+        "Sun"
+      ]
+    }
+  ],
+  "retire_defaults": [
+    {
+      "person": "Santi",
+      "slot": "breakfast",
+      "food_id": "combo-shake-truvani-banana"
+    },
+    {
+      "person": "Santi",
+      "slot": "extra",
+      "food_id": "combo-shake-truvani-banana"
+    },
+    {
+      "person": "Shawn",
+      "slot": "breakfast",
+      "food_id": "combo-shake-truvani-banana"
+    },
+    {
+      "person": "Shawn",
+      "slot": "extra",
+      "food_id": "combo-shake-truvani-banana"
     }
   ],
   "defaults": [
@@ -55,7 +88,7 @@
     {
       "person": "Santi",
       "slot": "breakfast",
-      "food_id": "combo-shake-truvani-banana",
+      "food_id": "shake-truvani",
       "days": [
         "Mon",
         "Tue",
@@ -71,6 +104,54 @@
     {
       "person": "Santi",
       "slot": "breakfast",
+      "food_id": "shake-banana",
+      "days": [
+        "Mon",
+        "Tue",
+        "Wed",
+        "Thu",
+        "Fri",
+        "Sat",
+        "Sun"
+      ],
+      "on": true,
+      "order": 4
+    },
+    {
+      "person": "Santi",
+      "slot": "breakfast",
+      "food_id": "shake-pb",
+      "days": [
+        "Mon",
+        "Tue",
+        "Wed",
+        "Thu",
+        "Fri",
+        "Sat",
+        "Sun"
+      ],
+      "on": true,
+      "order": 5
+    },
+    {
+      "person": "Santi",
+      "slot": "breakfast",
+      "food_id": "shake-fiber",
+      "days": [
+        "Mon",
+        "Tue",
+        "Wed",
+        "Thu",
+        "Fri",
+        "Sat",
+        "Sun"
+      ],
+      "on": true,
+      "order": 6
+    },
+    {
+      "person": "Santi",
+      "slot": "breakfast",
       "food_id": "combo-gummies-peachy",
       "days": [
         "Mon",
@@ -80,7 +161,7 @@
         "Fri"
       ],
       "on": true,
-      "order": 4
+      "order": 7
     },
     {
       "person": "Santi",
@@ -115,7 +196,7 @@
     {
       "person": "Santi",
       "slot": "extra",
-      "food_id": "combo-shake-truvani-banana",
+      "food_id": "fable-mushroom",
       "days": [
         "Mon",
         "Tue",
@@ -179,7 +260,7 @@
     {
       "person": "Shawn",
       "slot": "breakfast",
-      "food_id": "combo-shake-truvani-banana",
+      "food_id": "shake-truvani",
       "days": [
         "Mon",
         "Tue",
@@ -195,6 +276,54 @@
     {
       "person": "Shawn",
       "slot": "breakfast",
+      "food_id": "shake-banana",
+      "days": [
+        "Mon",
+        "Tue",
+        "Wed",
+        "Thu",
+        "Fri",
+        "Sat",
+        "Sun"
+      ],
+      "on": true,
+      "order": 4
+    },
+    {
+      "person": "Shawn",
+      "slot": "breakfast",
+      "food_id": "shake-pb",
+      "days": [
+        "Mon",
+        "Tue",
+        "Wed",
+        "Thu",
+        "Fri",
+        "Sat",
+        "Sun"
+      ],
+      "on": true,
+      "order": 5
+    },
+    {
+      "person": "Shawn",
+      "slot": "breakfast",
+      "food_id": "shake-fiber",
+      "days": [
+        "Mon",
+        "Tue",
+        "Wed",
+        "Thu",
+        "Fri",
+        "Sat",
+        "Sun"
+      ],
+      "on": true,
+      "order": 6
+    },
+    {
+      "person": "Shawn",
+      "slot": "breakfast",
       "food_id": "combo-gummies-peachy",
       "days": [
         "Mon",
@@ -204,7 +333,7 @@
         "Fri"
       ],
       "on": true,
-      "order": 4
+      "order": 7
     },
     {
       "person": "Shawn",
@@ -239,7 +368,7 @@
     {
       "person": "Shawn",
       "slot": "extra",
-      "food_id": "combo-shake-truvani-banana",
+      "food_id": "fable-mushroom",
       "days": [
         "Mon",
         "Tue",

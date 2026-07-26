@@ -30,7 +30,7 @@
  */
 
 var TABS = {
-  People:   ['person', 'calorie_target', 'active', 'updated_at'],
+  People:   ['person', 'calorie_target', 'active', 'untracked_days', 'updated_at'],
   Foods:    ['id', 'name', 'kind', 'serving', 'cal', 'fat', 'carbs', 'protein', 'fiber', 'source', 'note', 'archived', 'updated_at'],
   Defaults: ['person', 'slot', 'food_id', 'days', 'on', 'order', 'updated_at'],
   Log:      ['date', 'person', 'slot', 'food_id', 'food_name', 'servings', 'cal', 'fat', 'carbs', 'protein', 'fiber', 'updated_at'],
@@ -170,15 +170,23 @@ function normalizeCell_(header, v) {
     if (header === 'date') return Utilities.formatDate(v, Session.getScriptTimeZone(), 'yyyy-MM-dd');
     return v.toISOString();
   }
-  if (header === 'days' && typeof v === 'string' && v) return v.split('|');
+  if (isListColumn_(header)) {
+    if (typeof v === 'string') return v ? v.split('|') : [];
+    return v;
+  }
   if (header === 'on' || header === 'active' || header === 'archived') {
     return v === true || v === 'TRUE' || v === 'true' || v === 1;
   }
   return v;
 }
 
+/** Columns holding a list of weekdays, stored pipe-separated for readability. */
+function isListColumn_(header) {
+  return header === 'days' || header === 'untracked_days';
+}
+
 function serializeCell_(header, v) {
-  if (header === 'days' && Object.prototype.toString.call(v) === '[object Array]') return v.join('|');
+  if (isListColumn_(header) && Object.prototype.toString.call(v) === '[object Array]') return v.join('|');
   if (v === undefined || v === null) return '';
   return v;
 }

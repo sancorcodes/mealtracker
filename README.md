@@ -242,7 +242,25 @@ Then turn on GitHub Pages: on github.com open the repo → **Settings** → **Pa
 cd ~/Developer/mealtracker && git add -A && git commit -m "update" && git push
 ```
 
-Both phones pick up the change next time they open the app.
+Both phones pick up the change next time they open the app. If a change doesn't
+appear, the phone is serving its offline copy — the fix is to bump `CACHE` in
+`sw.js` (e.g. `mealtracker-v2` → `-v3`) and push again, which forces every phone
+to refetch on next launch.
+
+### When `apps-script/Code.gs` changes
+
+Pushing to GitHub only updates the app. The script is a separate thing that
+lives in your Google account, so it needs a separate two-step update:
+
+1. Open [script.google.com](https://script.google.com) → **Meals backend**, select all the code in
+   the editor, and paste the current contents of `apps-script/Code.gs` over it. Save.
+2. **Deploy → Manage deployments →** click the **pencil** on the existing deployment → set
+   **Version** to **New version** → **Deploy**.
+
+Step 2 is the one people miss. Saving alone leaves the `/exec` URL serving the
+old code, so the phones keep talking to the previous version and nothing appears
+to change. The URL itself stays the same, so there's nothing to re-enter on the
+phones.
 
 ---
 
@@ -286,6 +304,24 @@ untracked. Untouched days aren't quietly filled in with a default breakfast you 
 
 **"Don't track today"** records a deliberate gap. In Trends it's a genuine break in the line, not a
 drop to zero, so a holiday doesn't look like a day of fasting.
+
+**Friday, Saturday and Sunday start untracked.** They open with the "not tracking this day" banner
+and contribute nothing, because that's the normal pattern. Tap **Track it** on any of them and the
+day behaves normally, with the usual breakfast pre-filled. Which days behave this way is per person
+and editable under **Settings → Days you track**.
+
+**The protein shake is four separate pieces** — Truvani powder, banana, PB powder and psyllium —
+grouped under one heading with a running total. All four start ticked; untick any one on a given day
+and the rest are unaffected. The components are:
+
+| Component | Portion | Cal |
+|---|---|---|
+| Truvani protein | 1 scoop (vanilla and chocolate are identical) | 130 |
+| Banana | 1/6 banana (16.5 g) | 17.5 |
+| PB powder | 1/2 tbsp | 15 |
+| Psyllium fiber | 7 g | 25 |
+
+All four together come to 187.5 cal and 22 g protein.
 
 **Every scan is checked before it's saved.** Claude fills in the form; nothing is written until you
 tap Save. Values it wasn't confident about are outlined in amber. This matters because a misread

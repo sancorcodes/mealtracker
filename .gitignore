@@ -1,2 +1,6 @@
 .DS_Store
 *.log
+
+# Editor / OS state, not part of the app
+.obsidian/
+.vscode/

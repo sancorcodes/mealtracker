@@ -1,0 +1,6 @@
+Press Start 2P — Copyright 2012 The Press Start 2P Project Authors
+(Cody "CodeMan38" Boisclair). Licensed under the SIL Open Font License,
+Version 1.1: https://scripts.sil.org/OFL
+
+Only the Latin subset is vendored here (fonts/press-start-2p-latin.woff2),
+so the app has no external font dependency and works fully offline.

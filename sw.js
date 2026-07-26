@@ -4,7 +4,10 @@
 // signal, and never touch the Apps Script endpoint (that's live data and must
 // not be served stale). Bump CACHE when files change so phones pick up updates.
 
-const CACHE = 'mealtracker-v1';
+// Bump this whenever the app's files change, or phones keep serving the old
+// ones from cache. Changing it makes the next launch fetch everything fresh and
+// drop the previous cache on activate.
+const CACHE = 'mealtracker-v2';
 
 const SHELL = [
   './',
@@ -20,6 +23,9 @@ const SHELL = [
   './seed/defaults.json',
   './manifest.webmanifest',
   './icons/icon.svg',
+  // Without this the pixel font silently falls back to a system monospace as
+  // soon as the phone is offline.
+  './fonts/press-start-2p-latin.woff2',
 ];
 
 self.addEventListener('install', (e) => {

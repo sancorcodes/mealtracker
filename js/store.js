@@ -263,13 +263,59 @@ export async function seedIfEmpty() {
     .filter((p) => !peopleNames.has(p.person))
     .map((p) => ({ ...p, updated_at: stamp() }));
 
+  // Backfill fields added after a person's row already existed. Only ever fills
+  // blanks — never overwrites a value someone has set.
+  const patchedPeople = [];
+  for (const seedPerson of defaultsDoc.people) {
+    const existing = havePeople.find((p) => p.person === seedPerson.person);
+    if (existing && existing.untracked_days === undefined) {
+      patchedPeople.push({ ...existing, untracked_days: seedPerson.untracked_days ?? [], updated_at: stamp() });
+    }
+  }
+
   await putAll(STORES.foods, newFoods);
   await putAll(STORES.defaults, newDefaults);
-  await putAll(STORES.people, newPeople);
+  await putAll(STORES.people, [...newPeople, ...patchedPeople]);
+
+  // --- Changes that must reach an installation already in use ---------------
+  //
+  // The bulk seed above is deliberately not queued for sync: the backend seeds
+  // the sheet itself on first run, and re-uploading the whole library on every
+  // version bump would be wasteful. Renames and retirements are different —
+  // they're edits to rows that already exist on the sheet, so they do need
+  // pushing, or the two phones would disagree about what things are called.
+  if (!firstRun) {
+    const renamed = [];
+    for (const r of foodsDoc.rename_foods ?? []) {
+      const food = haveFoods.find((f) => f.id === r.id);
+      if (!food || food.name === r.name) continue;
+      renamed.push({ ...food, name: r.name, updated_at: stamp() });
+    }
+    if (renamed.length) {
+      await putAll(STORES.foods, renamed);
+      await enqueue({ kind: 'food', op: 'put', payload: renamed });
+    }
+
+    const retired = [];
+    for (const r of defaultsDoc.retire_defaults ?? []) {
+      const key = defaultKey(r);
+      if (!defaultsByKey.has(key)) continue;
+      retired.push({ ...r, _key: key });
+    }
+    for (const row of retired) {
+      await del(STORES.defaults, row._key);
+    }
+    if (retired.length) {
+      await enqueue({ kind: 'default', op: 'delete', payload: retired });
+    }
+
+    if (newDefaults.length) await enqueue({ kind: 'default', op: 'put', payload: newDefaults });
+    if (newFoods.length) await enqueue({ kind: 'food', op: 'put', payload: newFoods });
+    if (patchedPeople.length) await enqueue({ kind: 'person', op: 'put', payload: patchedPeople });
+  }
+
   await setMeta('seeded', true);
   await setMeta('seedVersion', version);
-  // Seed data came from the old sheet, not from the user, so it is deliberately
-  // NOT queued to the outbox — the backend seeds the sheet itself on first run.
   return firstRun;
 }
 
