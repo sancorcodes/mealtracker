@@ -315,6 +315,16 @@ You can read and even edit these by hand; the app picks up changes on the next s
 should *not* do is rename tabs, reorder columns, or delete the header row — that's the one way to
 confuse it.
 
+**The sheet is the source of truth for the food list**, which has a consequence worth
+understanding: if a food has a property the sheet has no column for, syncing quietly discards it.
+That happened once — the shake's grouping was stripped on every sync, so the ingredients kept
+flattening no matter how many times the app was updated. The app now notices and repairs it on
+launch, but the real fix is that any new field on a food needs a matching column in
+`TABS.Foods` in `Code.gs`.
+
+**Only ever append columns to those lists, never insert one in the middle.** Rows in the sheet are
+positional, so inserting a column shifts every value after it into the wrong field.
+
 **Why the log stores its own calorie numbers** rather than looking them up: if you later correct a
 meal's nutrition, days you already logged keep the values they were recorded with. Correcting a
 typo today shouldn't silently rewrite your history.

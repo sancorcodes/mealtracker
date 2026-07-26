@@ -29,9 +29,18 @@
  * SHARED_TOKEN and re-save the connection on both phones.
  */
 
+// IMPORTANT: only ever APPEND new columns to these lists, never insert one in
+// the middle. The sheet's existing rows are positional, so inserting a column
+// shifts every value after it into the wrong field — an earlier version of this
+// file added `untracked_days` before `updated_at` and made every People row
+// read its timestamp as a list of weekdays.
 var TABS = {
-  People:   ['person', 'calorie_target', 'active', 'untracked_days', 'updated_at'],
-  Foods:    ['id', 'name', 'kind', 'serving', 'cal', 'fat', 'carbs', 'protein', 'fiber', 'source', 'note', 'archived', 'updated_at'],
+  People:   ['person', 'calorie_target', 'active', 'updated_at', 'untracked_days'],
+  Foods:    ['id', 'name', 'kind', 'serving', 'cal', 'fat', 'carbs', 'protein', 'fiber', 'source', 'note', 'archived', 'updated_at',
+             // Grouping: which parent entry a food nests under on the day screen.
+             // Without these columns a sync silently flattens the protein shake,
+             // because the sheet becomes the source of truth for the food list.
+             'group', 'group_label', 'group_order'],
   Defaults: ['person', 'slot', 'food_id', 'days', 'on', 'order', 'updated_at'],
   Log:      ['date', 'person', 'slot', 'food_id', 'food_name', 'servings', 'cal', 'fat', 'carbs', 'protein', 'fiber', 'updated_at'],
   Days:     ['date', 'person', 'status', 'note', 'updated_at']

@@ -231,10 +231,20 @@ export async function seedIfEmpty() {
   ]);
 
   const version = `${foodsDoc.version}.${defaultsDoc.version}`;
-  const seenVersion = await getMeta('seedVersion', null);
   const firstRun = !(await getMeta('seeded', false));
-  if (!firstRun && seenVersion === version) return false;
 
+  // No early return on a matching seedVersion.
+  //
+  // There used to be one, and it caused a bug worth remembering: a phone
+  // fetched the new seed files while still running the OLD store.js, which
+  // recorded the new seedVersion but had no rename logic. When the new
+  // store.js arrived, the version already matched, so it returned early and the
+  // rename never ran — permanently.
+  //
+  // Everything below is content-checked (does this id exist? does this name
+  // differ?) and idempotent, so running it on every launch is both cheap — a
+  // few hundred rows — and self-correcting. A version number can't tell you
+  // what a previous version actually managed to do; the data can.
   const [haveFoods, haveDefaults, havePeople] = await Promise.all([
     getAll(STORES.foods), getAll(STORES.defaults), getAll(STORES.people),
   ]);
@@ -263,17 +273,56 @@ export async function seedIfEmpty() {
     .filter((p) => !peopleNames.has(p.person))
     .map((p) => ({ ...p, updated_at: stamp() }));
 
+  // Repair grouping metadata on foods that already exist locally.
+  //
+  // These fields decide that the shake's ingredients nest under one parent. The
+  // sheet is the source of truth for the food list, so a sync against a sheet
+  // whose Foods tab lacks the group columns strips them and the shake silently
+  // flattens. Restoring them here (and queueing the fix upward) means one bad
+  // pull can't leave the app permanently wrong.
+  //
+  // Deliberately narrow: only the three group fields. Nutrition is left alone,
+  // because the user may have corrected a value against the physical card and
+  // that must always win over the seed.
+  const patchedFoods = [];
+  for (const seedFood of foodsDoc.foods) {
+    const existing = haveFoods.find((f) => f.id === seedFood.id);
+    if (!existing) continue;
+    const wrong =
+      (existing.group ?? null) !== (seedFood.group ?? null) ||
+      (existing.group_label ?? null) !== (seedFood.group_label ?? null) ||
+      (existing.group_order ?? null) !== (seedFood.group_order ?? null);
+    if (!wrong) continue;
+    patchedFoods.push({
+      ...existing,
+      group: seedFood.group ?? null,
+      group_label: seedFood.group_label ?? null,
+      group_order: seedFood.group_order ?? null,
+      updated_at: stamp(),
+    });
+  }
+
   // Backfill fields added after a person's row already existed. Only ever fills
   // blanks — never overwrites a value someone has set.
   const patchedPeople = [];
+  const untrackedRepaired = await getMeta('migr.untrackedDays', false);
   for (const seedPerson of defaultsDoc.people) {
     const existing = havePeople.find((p) => p.person === seedPerson.person);
-    if (existing && existing.untracked_days === undefined) {
+    if (!existing) continue;
+    const unset = existing.untracked_days === undefined;
+    // A person round-tripped through a sheet that had no untracked_days column
+    // comes back with an empty list rather than nothing at all, which is
+    // indistinguishable from "track every day" — a legitimate choice. So the
+    // empty case is repaired exactly once, behind a flag, rather than being
+    // re-imposed every launch against someone who genuinely wants all seven.
+    const blankedByTheSheet = !untrackedRepaired && (existing.untracked_days?.length ?? 0) === 0;
+    if (unset || blankedByTheSheet) {
       patchedPeople.push({ ...existing, untracked_days: seedPerson.untracked_days ?? [], updated_at: stamp() });
     }
   }
+  await setMeta('migr.untrackedDays', true);
 
-  await putAll(STORES.foods, newFoods);
+  await putAll(STORES.foods, [...newFoods, ...patchedFoods]);
   await putAll(STORES.defaults, newDefaults);
   await putAll(STORES.people, [...newPeople, ...patchedPeople]);
 
@@ -310,7 +359,9 @@ export async function seedIfEmpty() {
     }
 
     if (newDefaults.length) await enqueue({ kind: 'default', op: 'put', payload: newDefaults });
-    if (newFoods.length) await enqueue({ kind: 'food', op: 'put', payload: newFoods });
+    if (newFoods.length || patchedFoods.length) {
+      await enqueue({ kind: 'food', op: 'put', payload: [...newFoods, ...patchedFoods] });
+    }
     if (patchedPeople.length) await enqueue({ kind: 'person', op: 'put', payload: patchedPeople });
   }
 
