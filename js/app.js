@@ -12,7 +12,7 @@ import { createSync } from './sync.js';
 // Bump on every deploy. Shown in Settings so you can tell, from the phone
 // itself, whether it is actually running the version you just pushed — which
 // otherwise takes a laptop and a browser console to find out.
-const BUILD = '2026-07-25g';
+const BUILD = '2026-07-25h';
 
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => Array.from(document.querySelectorAll(sel));
@@ -793,6 +793,15 @@ async function boot() {
       if (note) note.textContent = s.text;
     },
     onPulled: async () => {
+      // Re-run the reconcile after every pull, not just at boot.
+      //
+      // A pull replaces the food list with the sheet's copy, so a sheet whose
+      // Foods tab predates a field simply drops it — which flattened the shake
+      // again seconds after the app had repaired it, making the app look broken
+      // when it was being overwritten. Repairing after the pull rather than only
+      // before it means a stale backend degrades to a little redundant syncing
+      // instead of a permanently wrong screen.
+      await store.seedIfEmpty();
       state.data = await store.loadAll();
       renderPeopleSwitch();
       go(state.screen);
