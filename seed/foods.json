@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "generated_from": "Google Sheet 196gp3lCGIC2N-RZ2Zbmqpa6OzYXUV4LOribd61Hhqkw (tabs: meals, common combos, everyday food items)",
   "notes": [
     "Nutrition values are copied verbatim from the source sheet except where a 'note' field says otherwise.",
@@ -874,6 +874,30 @@
       "protein": 10,
       "fiber": 13,
       "source": "nutrition panel on the pack (2 servings per container)"
+    },
+    {
+      "id": "item-avocado-half",
+      "name": "Avocado (\u00bd)",
+      "kind": "extra",
+      "serving": "1/2 medium Hass (68 g)",
+      "cal": 113.6,
+      "fat": 10.5,
+      "carbs": 5.8,
+      "protein": 1.4,
+      "fiber": 4.6,
+      "source": "USDA FoodData Central 171706 'Avocados, California, raw' \u2014 167 cal/100 g; USDA lists one avocado's edible portion as 136 g, so half is 68 g. If yours are larger Florida avocados this is an undercount."
+    },
+    {
+      "id": "item-pb-teddie",
+      "name": "Peanut butter (1 tbsp)",
+      "kind": "extra",
+      "serving": "1 tbsp Teddie super chunky",
+      "cal": 95,
+      "fat": 8,
+      "carbs": 3.5,
+      "protein": 4,
+      "fiber": 1.5,
+      "source": "Teddie All Natural Super Chunky label, 2 tbsp = 190 cal / 16 fat / 7 carb / 3 fiber / 8 protein; halved"
     }
   ],
   "rename_foods": [

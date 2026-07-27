@@ -12,7 +12,7 @@ import { createSync } from './sync.js';
 // Bump on every deploy. Shown in Settings so you can tell, from the phone
 // itself, whether it is actually running the version you just pushed — which
 // otherwise takes a laptop and a browser console to find out.
-const BUILD = '2026-07-26c';
+const BUILD = '2026-07-26d';
 
 // Meals where packaged food with a nutrition card on the back turns up.
 // Breakfast is left out on purpose: it's homemade yogurt, granola and a shake,

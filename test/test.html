@@ -184,6 +184,28 @@ check('Fable is not pre-ticked',
   defaults.find((d) => d.person === 'Santi' && d.slot === 'extra' && d.food_id === 'fable-mushroom').on, false);
 check('the old all-in-one shake is retired from defaults',
   defaults.some((d) => d.food_id === 'combo-shake-truvani-banana'), false);
+
+// Every extras chip both people should have, none of them pre-ticked.
+const EXTRAS = ['combo-gummies-peachy', 'fable-mushroom', 'combo-shake-just-whey',
+                'item-avocado-half', 'item-pb-teddie', 'ing-chia'];
+for (const person of ['Santi', 'Shawn']) {
+  const mine = defaults.filter((d) => d.person === person && d.slot === 'extra');
+  check(`${person} has every extras chip`,
+    EXTRAS.filter((id) => !mine.some((d) => d.food_id === id)), []);
+  check(`${person}'s extras are all opt-in`, mine.filter((d) => d.on).map((d) => d.food_id), []);
+}
+
+// Half of USDA's 136 g avocado, and half of Teddie's 2 tbsp panel.
+check('avocado is half a 136 g Hass',
+  [food('item-avocado-half').cal, food('item-avocado-half').fat, food('item-avocado-half').fiber],
+  [113.6, 10.5, 4.6]);
+check('peanut butter is half the label serving',
+  [food('item-pb-teddie').cal, food('item-pb-teddie').fat,
+   food('item-pb-teddie').carbs, food('item-pb-teddie').protein, food('item-pb-teddie').fiber],
+  [95, 8, 3.5, 4, 1.5]);
+check('chia reuses the sheet\'s own row, not a new one',
+  [food('ing-chia').cal, food('ing-chia').fiber, food('ing-chia').serving],
+  [58, 4.1, '1 tbsp (12g)']);
 ok('but it survives in the library so history still resolves',
   Boolean(food('combo-shake-truvani-banana')));
 
