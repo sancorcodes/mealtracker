@@ -11,7 +11,7 @@
 //
 // Bump CACHE whenever the shell changes.
 
-const CACHE = 'mealtracker-v11';
+const CACHE = 'mealtracker-v12';
 const NET_TIMEOUT_MS = 2500;
 
 const SHELL = [

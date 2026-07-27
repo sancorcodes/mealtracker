@@ -10,6 +10,13 @@ import { getConfig, callEndpoint } from './sync.js';
 const MAX_EDGE = 1400;   // plenty for label text, keeps the upload small
 const JPEG_QUALITY = 0.82;
 
+/** Pre-select the type that matches where the scan was started from. */
+function defaultKind(slot) {
+  if (slot === 'dinner') return 'dinner';
+  if (slot === 'lunch' || slot === 'breakfast') return 'combo';
+  return 'extra';
+}
+
 export function openScanSheet({ slot, openSheet, closeSheets, toast, onSave }) {
   const body = document.getElementById('scan-body');
   body.innerHTML = `
@@ -84,9 +91,9 @@ export function openScanSheet({ slot, openSheet, closeSheets, toast, onSave }) {
         <div><label for="s-fiber">Fiber (g)</label><input class="input${low('fiber')}" id="s-fiber" type="number" inputmode="decimal" value="${v.fiber}"></div>
         <div><label for="s-kind">Type</label>
           <select class="input" id="s-kind">
-            <option value="dinner"${slot === 'dinner' ? ' selected' : ''}>dinner</option>
-            <option value="extra"${slot !== 'dinner' ? ' selected' : ''}>extra</option>
-            <option value="combo">combo</option>
+            ${['dinner', 'combo', 'extra']
+              .map((k) => `<option value="${k}"${k === defaultKind(slot) ? ' selected' : ''}>${k}</option>`)
+              .join('')}
           </select></div>
       </div>
       <label class="switch-row" style="margin-bottom:10px">

@@ -12,7 +12,13 @@ import { createSync } from './sync.js';
 // Bump on every deploy. Shown in Settings so you can tell, from the phone
 // itself, whether it is actually running the version you just pushed — which
 // otherwise takes a laptop and a browser console to find out.
-const BUILD = '2026-07-26b';
+const BUILD = '2026-07-26c';
+
+// Meals where packaged food with a nutrition card on the back turns up.
+// Breakfast is left out on purpose: it's homemade yogurt, granola and a shake,
+// none of which come with a label to photograph. Anything unusual there still
+// goes in via "+ Add to breakfast".
+const SCANNABLE = new Set(['lunch', 'dinner']);
 
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => Array.from(document.querySelectorAll(sel));
@@ -194,20 +200,19 @@ function renderSlot(slot, day) {
 
   const bar = document.createElement('div');
   bar.className = 'slot-buttons';
-  if (slot === 'dinner') {
-    bar.innerHTML = `
-      <button class="btn" id="pick-dinner">Choose meal</button>
-      <button class="btn btn-primary" id="scan-dinner">📷 Scan card</button>`;
-    bar.querySelector('#pick-dinner').onclick = () => openPicker('dinner');
-    bar.querySelector('#scan-dinner').onclick = () => startScan('dinner');
-  } else {
-    // Breakfast and lunch need a way in too — a one-off banana at lunch
-    // shouldn't force a trip to Settings.
-    const add = document.createElement('button');
-    add.className = 'btn btn-quiet';
-    add.textContent = `+ Add to ${SLOT_LABELS[slot].toLowerCase()}`;
-    add.onclick = () => openPicker(slot);
-    bar.append(add);
+
+  const add = document.createElement('button');
+  add.className = SCANNABLE.has(slot) ? 'btn' : 'btn btn-quiet';
+  add.textContent = slot === 'dinner' ? 'Choose meal' : `+ Add to ${SLOT_LABELS[slot].toLowerCase()}`;
+  add.onclick = () => openPicker(slot);
+  bar.append(add);
+
+  if (SCANNABLE.has(slot)) {
+    const scan = document.createElement('button');
+    scan.className = 'btn btn-primary';
+    scan.textContent = '📷 Scan card';
+    scan.onclick = () => startScan(slot);
+    bar.append(scan);
   }
   list.append(bar);
 
@@ -387,9 +392,9 @@ let pickerSlot = 'dinner';
 
 function openPicker(slot) {
   pickerSlot = slot;
-  $('#picker-title').textContent = slot === 'dinner' ? 'Choose dinner' : 'Add an item';
+  $('#picker-title').textContent = slot === 'dinner' ? 'Choose dinner' : `Add to ${SLOT_LABELS[slot].toLowerCase()}`;
   $('#picker-search').value = '';
-  $('#picker-scan').hidden = slot !== 'dinner';
+  $('#picker-scan').hidden = !SCANNABLE.has(slot);
   renderPickerList('');
   openSheet('#picker-sheet');
   setTimeout(() => $('#picker-search').focus(), 120);
@@ -841,7 +846,8 @@ async function boot() {
 
   $$('.tab').forEach((t) => { t.onclick = () => go(t.dataset.goto); });
   $('#picker-search').oninput = (e) => renderPickerList(e.target.value);
-  $('#picker-scan').onclick = () => startScan('dinner');
+  // Whichever meal the picker was opened for — not always dinner now.
+  $('#picker-scan').onclick = () => startScan(pickerSlot);
   $('#backdrop').onclick = closeSheets;
   $$('[data-close-sheet]').forEach((b) => { b.onclick = closeSheets; });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheets(); });
