@@ -12,7 +12,7 @@ import { createSync } from './sync.js';
 // Bump on every deploy. Shown in Settings so you can tell, from the phone
 // itself, whether it is actually running the version you just pushed — which
 // otherwise takes a laptop and a browser console to find out.
-const BUILD = '2026-07-26d';
+const BUILD = '2026-07-26e';
 
 // Meals where packaged food with a nutrition card on the back turns up.
 // Breakfast is left out on purpose: it's homemade yogurt, granola and a shake,
@@ -49,6 +49,47 @@ function toast(msg, ms = 2200) {
   el.hidden = false;
   clearTimeout(toast._t);
   toast._t = setTimeout(() => { el.hidden = true; }, ms);
+}
+
+/**
+ * Wire an element for both a tap and a press-and-hold.
+ *
+ * Written by hand rather than leaning on a library because the fiddly parts are
+ * specific: a hold must not also fire the tap, Android must not pop its own
+ * text-selection menu over the top, and a finger that drifts while pressing is
+ * a scroll, not a hold.
+ */
+function onTapOrHold(el, { onTap, onHold, ms = 450 }) {
+  let timer = null;
+  let held = false;
+  let startY = 0;
+
+  const cancel = () => { clearTimeout(timer); timer = null; };
+
+  el.addEventListener('pointerdown', (ev) => {
+    held = false;
+    startY = ev.clientY;
+    timer = setTimeout(() => {
+      held = true;
+      navigator.vibrate?.(12);   // ignored where unsupported
+      onHold();
+    }, ms);
+  });
+  el.addEventListener('pointermove', (ev) => {
+    // More than a few pixels of travel means they're scrolling the list.
+    if (Math.abs(ev.clientY - startY) > 8) cancel();
+  });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach((t) => el.addEventListener(t, cancel));
+  el.addEventListener('contextmenu', (ev) => ev.preventDefault());
+
+  el.addEventListener('click', (ev) => {
+    if (held) {           // the hold already did the work
+      held = false;
+      ev.preventDefault();
+      return;
+    }
+    onTap();
+  });
 }
 
 function personRecord(person) {
@@ -165,9 +206,15 @@ function renderSlot(slot, day) {
     }
     for (const e of entries) {
       const b = document.createElement('button');
-      b.className = 'chip' + (e.checked ? ' is-on' : '');
-      b.textContent = `${e.name} · ${fmt(e.nutrition.cal)}`;
-      b.onclick = () => toggleEntry(slot, e.key);
+      const n = e.servings ?? 1;
+      b.className = 'chip' + (e.checked ? ' is-on' : '') + (n !== 1 ? ' has-mult' : '');
+      b.innerHTML = `${escapeHtml(e.name)}${n !== 1 ? ` <b class="mult">×${fmtMult(n)}</b>` : ''}`
+        + ` · ${fmt(e.nutrition.cal * n)}`;
+      b.title = `${e.name} — tap to add, press and hold for an amount`;
+      onTapOrHold(b, {
+        onTap: () => toggleEntry(slot, e.key),
+        onHold: () => openAmount(slot, e.key),
+      });
       chips.append(b);
     }
     const add = document.createElement('button');
@@ -295,17 +342,22 @@ function itemRow(slot, e, { compact = false } = {}) {
   const row = document.createElement('div');
   row.className = 'item' + (e.checked ? ' is-on' : ' is-off') + (compact ? ' is-compact' : '');
 
+  const n = e.servings ?? 1;
   const tap = document.createElement('button');
   tap.className = 'item-tap';
   tap.setAttribute('aria-pressed', String(e.checked));
   tap.innerHTML = `
     <span class="tick" aria-hidden="true">✓</span>
     <span class="item-body">
-      <span class="item-name">${escapeHtml(e.name)}${e.orphaned ? ' <span class="badge badge-warn">removed</span>' : ''}</span>
+      <span class="item-name">${escapeHtml(e.name)}${n !== 1 ? ` <b class="mult">×${fmtMult(n)}</b>` : ''}${e.orphaned ? ' <span class="badge badge-warn">removed</span>' : ''}</span>
       ${e.serving ? `<span class="item-sub">${escapeHtml(e.serving)}</span>` : ''}
     </span>
-    <span class="item-cal">${fmt(e.nutrition.cal * (e.servings ?? 1))}</span>`;
-  tap.onclick = () => toggleEntry(slot, e.key);
+    <span class="item-cal">${fmt(e.nutrition.cal * n)}</span>`;
+  // Same gesture as the chips: hold anything to say how much of it.
+  onTapOrHold(tap, {
+    onTap: () => toggleEntry(slot, e.key),
+    onHold: () => openAmount(slot, e.key),
+  });
   row.append(tap);
 
   // Non-default items were added by hand, so offer a way to take them away
@@ -384,6 +436,87 @@ function addFoodToDay(slot, food, { servings = 1 } = {}) {
   }
   day.totals = buildTotals(day);
   return persistDay();
+}
+
+// ── Amount ─────────────────────────────────────────────────────────────────
+//
+// Press and hold anything on the day screen to say how much of it you had.
+// The multiplier rides on the log row's `servings`, which the totals, the
+// sheet and the CSV export already understood — so this is a new way to reach
+// an existing field rather than a new concept in the data.
+
+const QUICK_AMOUNTS = [0.5, 1, 1.5, 2, 3, 4];
+const fmtMult = (n) => (Number.isInteger(n) ? String(n) : String(Number(n.toFixed(2))));
+
+let amountTarget = null;   // { slot, key }
+
+function openAmount(slot, key) {
+  const e = state.day.slots[slot].find((x) => x.key === key);
+  if (!e) return;
+  amountTarget = { slot, key };
+
+  $('#amount-title').textContent = e.name;
+  $('#amount-serving').textContent = e.serving
+    ? `One serving is ${e.serving} · ${fmt(e.nutrition.cal)} cal`
+    : `One serving is ${fmt(e.nutrition.cal)} cal`;
+
+  const input = $('#amount-input');
+  input.value = fmtMult(e.servings ?? 1);
+
+  const quick = $('#amount-quick');
+  quick.innerHTML = '';
+  for (const n of QUICK_AMOUNTS) {
+    const b = document.createElement('button');
+    b.className = 'chip chip-toggle';
+    b.textContent = `×${fmtMult(n)}`;
+    b.onclick = () => { input.value = fmtMult(n); syncAmountUi(e); };
+    quick.append(b);
+  }
+
+  input.oninput = () => syncAmountUi(e);
+  syncAmountUi(e);
+  openSheet('#amount-sheet');
+}
+
+/** Keep the quick buttons and the running total in step with the input. */
+function syncAmountUi(entry) {
+  const n = Number($('#amount-input').value);
+  const valid = Number.isFinite(n) && n > 0;
+  $$('#amount-quick .chip').forEach((b) => {
+    b.classList.toggle('is-on', valid && b.textContent === `×${fmtMult(n)}`);
+  });
+  $('#amount-save').disabled = !valid;
+  $('#amount-preview').textContent = valid
+    ? `${fmtMult(n)} × ${fmt(entry.nutrition.cal)} = ${fmt(entry.nutrition.cal * n)} cal`
+    : 'Enter an amount greater than zero.';
+}
+
+async function saveAmount() {
+  if (!amountTarget) return;
+  const { slot, key } = amountTarget;
+  const n = Number($('#amount-input').value);
+  if (!Number.isFinite(n) || n <= 0) return;
+
+  const e = state.day.slots[slot].find((x) => x.key === key);
+  if (!e) return;
+  e.servings = n;
+  e.checked = true;          // choosing an amount means you had it
+  state.day.totals = buildTotals(state.day);
+  closeSheets();
+  await persistDay();
+  toast(`${e.name} ×${fmtMult(n)}`);
+}
+
+async function clearAmount() {
+  if (!amountTarget) return;
+  const { slot, key } = amountTarget;
+  const e = state.day.slots[slot].find((x) => x.key === key);
+  if (!e) return;
+  e.checked = false;
+  e.servings = 1;
+  state.day.totals = buildTotals(state.day);
+  closeSheets();
+  await persistDay();
 }
 
 // ── Picker ─────────────────────────────────────────────────────────────────
@@ -784,6 +917,15 @@ function renderPeopleSwitch() {
 // ── Boot ───────────────────────────────────────────────────────────────────
 
 async function boot() {
+  // Ask the browser not to evict our storage.
+  //
+  // By default a site's data is "best effort": Android may clear it when the
+  // device is short on space, which takes the log, the sync URL and the token
+  // with it and looks exactly like the app spontaneously disconnecting. An
+  // installed app is normally granted this without prompting. It can only ever
+  // help, so the result isn't worth branching on.
+  navigator.storage?.persist?.().catch(() => {});
+
   await store.seedIfEmpty();
   state.data = await store.loadAll();
   state.person = (await store.getMeta('person')) ?? state.data.people[0]?.person ?? 'Santi';
@@ -848,6 +990,10 @@ async function boot() {
   $('#picker-search').oninput = (e) => renderPickerList(e.target.value);
   // Whichever meal the picker was opened for — not always dinner now.
   $('#picker-scan').onclick = () => startScan(pickerSlot);
+  $('#amount-save').onclick = saveAmount;
+  $('#amount-remove').onclick = clearAmount;
+  $('#amount-input').onkeydown = (e) => { if (e.key === 'Enter') saveAmount(); };
+
   $('#backdrop').onclick = closeSheets;
   $$('[data-close-sheet]').forEach((b) => { b.onclick = closeSheets; });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheets(); });

@@ -167,6 +167,27 @@
   <div id="scan-body"></div>
 </div>
 
+<div class="sheet" id="amount-sheet" hidden aria-modal="true" role="dialog" aria-label="How much">
+  <div class="sheet-head">
+    <h3 id="amount-title">How much?</h3>
+    <button class="icon-btn" data-close-sheet aria-label="Close">✕</button>
+  </div>
+  <p class="hint" id="amount-serving"></p>
+  <div class="mult-grid" id="amount-quick"></div>
+  <div class="form-grid">
+    <div class="wide">
+      <label for="amount-input">Or type an amount</label>
+      <input class="input" id="amount-input" type="number" inputmode="decimal"
+             min="0.25" max="20" step="0.25">
+    </div>
+  </div>
+  <p class="hint" id="amount-preview"></p>
+  <div class="sheet-actions">
+    <button class="btn" id="amount-remove">Remove</button>
+    <button class="btn btn-primary" id="amount-save">Save</button>
+  </div>
+</div>
+
 <div class="sheet" id="food-sheet" hidden aria-modal="true" role="dialog" aria-label="Edit food">
   <div class="sheet-head">
     <h3 id="food-sheet-title">Edit food</h3>

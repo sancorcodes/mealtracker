@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "generated_from": "Google Sheet 196gp3lCGIC2N-RZ2Zbmqpa6OzYXUV4LOribd61Hhqkw (tabs: meals, common combos, everyday food items)",
   "notes": [
     "Nutrition values are copied verbatim from the source sheet except where a 'note' field says otherwise.",
@@ -898,6 +898,18 @@
       "protein": 4,
       "fiber": 1.5,
       "source": "Teddie All Natural Super Chunky label, 2 tbsp = 190 cal / 16 fat / 7 carb / 3 fiber / 8 protein; halved"
+    },
+    {
+      "id": "item-kiwi-green",
+      "name": "Kiwi (green)",
+      "kind": "extra",
+      "serving": "1 medium (69 g)",
+      "cal": 40.0,
+      "fat": 0.3,
+      "carbs": 9.7,
+      "protein": 0.8,
+      "fiber": 2.1,
+      "source": "USDA FoodData Central, kiwifruit green raw \u2014 58 cal/100 g, one medium fruit (2\" dia) = 69 g. USDA's older SR Legacy entry says 61 cal/100 g; the newer figure is used here, a difference of about 2 cal per fruit."
     }
   ],
   "rename_foods": [

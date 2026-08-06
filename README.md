@@ -367,6 +367,15 @@ it open. The components are:
 
 All four together come to 187.5 cal and 22 g protein.
 
+**Press and hold anything to say how much.** Tapping a chip or an item adds one serving; holding it
+for half a second opens an amount dialog with quick ×0.5 to ×4 buttons and a box for anything else.
+Two tablespoons of peanut butter is hold → ×2 → Save, and the item then shows a **×2** badge. It
+works on the meal rows too, not just the chips.
+
+The multiplier is stored on the logged item, so it syncs, appears in the CSV export, and is part of
+your history rather than a display trick. Removing an item clears its amount — re-adding starts
+back at one serving.
+
 **Every scan is checked before it's saved.** Claude fills in the form; nothing is written until you
 tap Save. Values it wasn't confident about are outlined in amber. This matters because a misread
 number would follow that meal around forever.

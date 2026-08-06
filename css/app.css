@@ -253,6 +253,19 @@ body.on-today #main { padding-bottom: calc(var(--tabs-h) + var(--bar-h) + var(--
 .item.is-compact .item-name { font-size: 13px; }
 .item.is-compact .tick { width: 17px; height: 17px; font-size: 9px; }
 
+/* A multiplier badge, on chips and on item rows alike. */
+.mult {
+  font-family: var(--pixel); font-size: 8.5px; font-weight: 400;
+  background: var(--warn); color: var(--surface);
+  padding: 2px 4px; margin-left: 3px; white-space: nowrap;
+}
+.chip.is-on .mult { background: var(--surface); color: var(--accent); }
+.item.is-off .mult { background: var(--ink-3); }
+
+/* Quick amounts in the hold dialog. */
+.mult-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; padding: 6px 0 4px; }
+.mult-grid .chip { text-align: center; }
+
 /* chips */
 .chips { display: flex; flex-wrap: wrap; gap: 7px; padding: 10px; }
 .chip {

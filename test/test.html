@@ -317,6 +317,48 @@ const orphan = day({
 });
 check('a deleted food does not erase history', orphan.totals.cal, 500);
 
+group('amounts (the press-and-hold multiplier)');
+// The multiplier rides on the log row's `servings`, which totals, the sheet and
+// the CSV export already understood.
+const doublePb = day({
+  dateKey: MON, person: 'Santi',
+  logRows: [{ ...row(MON, 'Santi', 'extra', 'item-pb-teddie'), servings: 2 }],
+  dayRow: { date: MON, person: 'Santi', status: 'tracked' },
+});
+check('two tablespoons of peanut butter double the calories',
+  doublePb.totals.cal, food('item-pb-teddie').cal * 2);
+check('and double every macro', [
+  round2(doublePb.totals.fat), round2(doublePb.totals.carbs),
+  round2(doublePb.totals.protein), round2(doublePb.totals.fiber),
+], [16, 7, 8, 3]);
+check('the entry reports its own amount',
+  doublePb.slots.extra.find((e) => e.foodId === 'item-pb-teddie').servings, 2);
+
+const halfKiwi = day({
+  dateKey: MON, person: 'Santi',
+  logRows: [{ ...row(MON, 'Santi', 'extra', 'item-kiwi-green'), servings: 0.5 }],
+  dayRow: { date: MON, person: 'Santi', status: 'tracked' },
+});
+check('fractional amounts work too', round2(halfKiwi.totals.cal), 20);
+
+check('an amount survives materialize',
+  materializeDay(doublePb).find((r) => r.food_id === 'item-pb-teddie').servings, 2);
+check('an item with no amount set counts once',
+  round2(day({
+    dateKey: MON, person: 'Santi',
+    logRows: [row(MON, 'Santi', 'extra', 'item-pb-teddie')],
+    dayRow: { date: MON, person: 'Santi', status: 'tracked' },
+  }).totals.cal), food('item-pb-teddie').cal);
+
+group('kiwi');
+check('one medium kiwi from USDA',
+  [food('item-kiwi-green').cal, food('item-kiwi-green').carbs, food('item-kiwi-green').fiber],
+  [40, 9.7, 2.1]);
+check('offered as an opt-in extra to both',
+  ['Santi', 'Shawn'].map((p) => defaults.some(
+    (d) => d.person === p && d.slot === 'extra' && d.food_id === 'item-kiwi-green' && !d.on)),
+  [true, true]);
+
 group('over-target behaviour');
 const over = day({ dateKey: MON, person: 'Santi',
   logRows: [...santiSheetRows, row(MON, 'Santi', 'extra', 'pc-coconut-crusted-tofu')],

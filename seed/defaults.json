@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "generated_from": "Google Sheet 196gp3lCGIC2N-RZ2Zbmqpa6OzYXUV4LOribd61Hhqkw (tab: 'New + Improved Planner - week of may 25'), plus later changes requested directly",
   "notes": [
     "'days' lists the weekdays an item is offered on. 'on' is whether it starts ticked.",
@@ -492,6 +492,38 @@
       ],
       "on": false,
       "order": 6
+    },
+    {
+      "person": "Santi",
+      "slot": "extra",
+      "food_id": "item-kiwi-green",
+      "days": [
+        "Mon",
+        "Tue",
+        "Wed",
+        "Thu",
+        "Fri",
+        "Sat",
+        "Sun"
+      ],
+      "on": false,
+      "order": 7
+    },
+    {
+      "person": "Shawn",
+      "slot": "extra",
+      "food_id": "item-kiwi-green",
+      "days": [
+        "Mon",
+        "Tue",
+        "Wed",
+        "Thu",
+        "Fri",
+        "Sat",
+        "Sun"
+      ],
+      "on": false,
+      "order": 7
     }
   ]
 }
