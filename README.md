@@ -391,9 +391,36 @@ the `meals-app` workspace.
 | Sync dot stays amber | Changes are queued. It's normal offline; if it persists online, open Settings → Sync and read the message under the boxes. |
 | You edited the sheet and the app didn't notice | Tap the dot in the top right to sync. |
 | You think the address leaked | Change `SHARED_TOKEN` in the script properties, then update it in both phones' Settings. |
+| A phone has lost its sync settings | Reconnect it — see **Finding the connection details again** below. Nothing is lost; the data is on the sheet. |
 
 **To change the token**, edit the `SHARED_TOKEN` script property, click Save, then re-save the
 connection on both phones. You do not need to redeploy.
+
+### Finding the connection details again
+
+The web app URL and token live only on each phone, so anything that clears a phone's storage —
+reinstalling the app, "Clear storage" in Chrome, a factory reset — takes them with it. **No data is
+lost**: it's all on the sheet, and reconnecting pulls it back.
+
+**The URL.** Two places:
+
+- **From the other phone**, if it's still connected: Settings → Sync. The top box holds the URL in
+  plain text, ready to copy. (The token below it is masked.)
+- **From the script**: [script.google.com](https://script.google.com) → **Meals backend** →
+  **Deploy** → **Manage deployments**. The active deployment shows the Web app URL with a copy
+  button. It ends in `/exec`.
+
+  > Use **Manage deployments**, not **New deployment**. A new deployment mints a *different* URL
+  > and the old one keeps working, so you can end up with two phones talking to two deployments of
+  > the same script — which is a genuinely confusing thing to debug later.
+
+**The token** is the `SHARED_TOKEN` script property: same project → gear icon (**Project Settings**)
+→ **Script properties**.
+
+Paste both into Settings → Sync, **Save connection**, then **Sync now**.
+
+> Worth doing once, now: copy the URL and token into your password manager. Reinstalling the app is
+> the standard fix for a stuck icon or a stubborn cache, and it wipes exactly these two values.
 
 ---
 
